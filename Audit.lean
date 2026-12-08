@@ -1,0 +1,80 @@
+import ConstructiveCrypto
+import Lean
+
+/-!
+# ConstructiveCrypto Axiom & Constructivity Audit
+
+Run with: `lake env lean Audit.lean`
+
+Verifies two invariants across the entire library:
+1. **Zero unsound / incomplete axioms everywhere**: no `sorryAx`, `Lean.ofReduceBool`,
+   or `Lean.trustCompiler` anywhere in `ConstructiveCrypto.*`.
+2. **Zero `Classical.choice` in the executable reduction layer**: every syntactic program
+   and reduction combinator (`Comp`, `AdvComp.exec`, `OracleReduction` syntactic combinators,
+   `OrientedReduction`, `WinReduction`, `RedFamily`, `WinRedFamily`, `combine`, and every
+   standalone extracted reduction `*_red`) depends on ZERO `Classical.choice`.
+   (Note: Lean 4 core's `Rat.add` used inside semantic `Dist` expectations uses `Classical.choice`
+   internally for `coprime` proofs; keeping all executable reduction code in the syntactic `Comp`
+   layer guarantees that extracted attack programs are 100% choice-free!)
+-/
+
+open Lean
+
+private def forbiddenGlobal : List Name :=
+  [``sorryAx, `Lean.ofReduceBool, `Lean.trustCompiler]
+
+private def forbiddenConstructive : List Name :=
+  [``Classical.choice, ``sorryAx, `Lean.ofReduceBool, `Lean.trustCompiler]
+
+private def syntacticOracleReductionNames : List Name :=
+  [ ``ConstructiveCrypto.OracleReduction.identity
+  , ``ConstructiveCrypto.OracleReduction.liftAdv
+  , ``ConstructiveCrypto.OracleReduction.lowerState
+  , ``ConstructiveCrypto.OracleReduction.applyToAdvWithState
+  , ``ConstructiveCrypto.OracleReduction.applyToAdv
+  , ``ConstructiveCrypto.OracleReduction.mapState
+  , ``ConstructiveCrypto.OracleReduction.liftStateRight
+  , ``ConstructiveCrypto.OracleReduction.liftRedThrough
+  , ``ConstructiveCrypto.OracleReduction.comp
+  ]
+
+private def isConstructiveTarget (n : Name) : Bool :=
+  let s := n.toString
+  syntacticOracleReductionNames.contains n ||
+  n == ``ConstructiveCrypto.AdvComp.exec ||
+  s.startsWith "ConstructiveCrypto.Comp." ||
+  s.startsWith "ConstructiveCrypto.OrientedReduction." ||
+  s.startsWith "ConstructiveCrypto.WinReduction." ||
+  s.startsWith "ConstructiveCrypto.RedFamily." ||
+  s.startsWith "ConstructiveCrypto.WinRedFamily." ||
+  s.endsWith "_red"
+
+#eval show CoreM Unit from do
+  let env ← getEnv
+  let mut checkedAll : Nat := 0
+  let mut checkedConstructive : Nat := 0
+  let mut globalFailures : Array (Name × List Name) := #[]
+  let mut constructiveFailures : Array (Name × List Name) := #[]
+  for (name, cinfo) in env.constants.toList do
+    let s := name.toString
+    if s.startsWith "ConstructiveCrypto." && !name.isInternal then
+      checkedAll := checkedAll + 1
+      let axioms := (← Lean.collectAxioms name).toList
+      let badGlobal := axioms.filter (fun ax => forbiddenGlobal.contains ax)
+      if !badGlobal.isEmpty then
+        globalFailures := globalFailures.push (name, badGlobal)
+      if isConstructiveTarget name then
+        match cinfo with
+        | .defnInfo _ =>
+          checkedConstructive := checkedConstructive + 1
+          let badC := axioms.filter (fun ax => forbiddenConstructive.contains ax)
+          if !badC.isEmpty then
+            constructiveFailures := constructiveFailures.push (name, badC)
+        | _ => pure ()
+  if !globalFailures.isEmpty then
+    let msg := globalFailures.toList.map (fun (n, axs) => s!"  {n}: {axs}")
+    throwError "Global axiom audit FAILED ({globalFailures.size} failures):\n{String.intercalate "\n" msg}"
+  if !constructiveFailures.isEmpty then
+    let msg := constructiveFailures.toList.map (fun (n, axs) => s!"  {n}: {axs}")
+    throwError "Constructivity audit FAILED ({constructiveFailures.size} failures):\n{String.intercalate "\n" msg}"
+  IO.println s!"Audit PASSED: {checkedAll} declarations checked (0 sorryAx/ofReduceBool/trustCompiler); {checkedConstructive} executable reduction definitions checked (0 Classical.choice)."
