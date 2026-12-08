@@ -64,35 +64,35 @@ syntax (name := obsEqByRandAbstractionSymm) "obs_eq_by_rand_abstraction" "←" t
 
 macro_rules (kind := byAbstractionForward)
   | `(tactic| by_abstraction $f:term) =>
-      `(tactic| (refine IndProof.ofObsEq (CorrectAbstraction.toObsEq (f := $f) ?_)))
+      `(tactic| (refine IndProof.ofObsEq (obsEq_of_correctAbstraction _ _ $f ?_)))
 
 macro_rules (kind := byAbstractionSymm)
   | `(tactic| by_abstraction ← $f:term) =>
-      `(tactic| (refine IndProof.ofObsEq (ObsEq.symm (CorrectAbstraction.toObsEq (f := $f) ?_))))
+      `(tactic| (refine IndProof.ofObsEq (ObsClose.symm (obsEq_of_correctAbstraction _ _ $f ?_))))
 
 macro_rules (kind := byRandAbstractionForward)
   | `(tactic| by_rand_abstraction $f:term) =>
-      `(tactic| (refine IndProof.ofObsEq (CorrectAbstractionBind.toObsEq (f := $f) ?_)))
+      `(tactic| (refine IndProof.ofObsEq (obsEq_of_correctAbstractionBind _ _ $f ?_)))
 
 macro_rules (kind := byRandAbstractionSymm)
   | `(tactic| by_rand_abstraction ← $f:term) =>
-      `(tactic| (refine IndProof.ofObsEq (ObsEq.symm (CorrectAbstractionBind.toObsEq (f := $f) ?_))))
+      `(tactic| (refine IndProof.ofObsEq (ObsClose.symm (obsEq_of_correctAbstractionBind _ _ $f ?_))))
 
 macro_rules (kind := obsEqByAbstractionForward)
   | `(tactic| obs_eq_by_abstraction $f:term) =>
-      `(tactic| (refine CorrectAbstraction.toObsEq (f := $f) ?_))
+      `(tactic| (refine obsEq_of_correctAbstraction _ _ $f ?_))
 
 macro_rules (kind := obsEqByAbstractionSymm)
   | `(tactic| obs_eq_by_abstraction ← $f:term) =>
-      `(tactic| (refine ObsEq.symm (CorrectAbstraction.toObsEq (f := $f) ?_)))
+      `(tactic| (refine ObsClose.symm (obsEq_of_correctAbstraction _ _ $f ?_)))
 
 macro_rules (kind := obsEqByRandAbstractionForward)
   | `(tactic| obs_eq_by_rand_abstraction $f:term) =>
-      `(tactic| (refine CorrectAbstractionBind.toObsEq (f := $f) ?_))
+      `(tactic| (refine obsEq_of_correctAbstractionBind _ _ $f ?_))
 
 macro_rules (kind := obsEqByRandAbstractionSymm)
   | `(tactic| obs_eq_by_rand_abstraction ← $f:term) =>
-      `(tactic| (refine ObsEq.symm (CorrectAbstractionBind.toObsEq (f := $f) ?_)))
+      `(tactic| (refine ObsClose.symm (obsEq_of_correctAbstractionBind _ _ $f ?_)))
 
 /-- Apply constructive Identical-Until-Bad against winning-game assumption `ℓ` using extractor `r_ext`. -/
 syntax "game_hopping_until_bad" term:arg term:arg : tactic
