@@ -141,11 +141,41 @@ Constructive proof of Bellare–Boldyreva–Micali random-self-reducibility for 
 
 {docstring ddh_elGamal_tight_indCpaPub_security}
 
+# Randomized PRF-Pad via Patarin H-Coefficients
+
+Source: [`ConstructiveCrypto/Examples/Showcases/HCoeffPrfPad.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Showcases/HCoeffPrfPad.lean).
+
+End-to-end showcase of `ConstructiveCrypto.Semantics.HCoeff` (`obsClose_of_hCoeff`) and
+zero-memory certification (`OracleReduction.PeakStateLe`) on randomized IV-PRF symmetric encryption
+`Enc_k(m; r) = (r, m ⊕ F_k(r))`:
+
+* *Zero-Memory, Zero-`Classical.choice` PRF Reduction (`prfPad_prf_red`)*: stateless weight-1
+  reduction certified with peak state footprint `0` words (`prfPadRed_peakStateLe`).
+* *Exact Good-Transcript Interpolation (`rfPad_hCoeff_obsClose`)*: defines the bad-transcript event
+  as any repeated nonce `r` (ideal probability at most `(q(q-1)/2) / 2^n`), shows exact equality
+  `interpProb oReal τ = interpProb oIdeal τ` (`epsRatio = 0`) on every nonce-distinct transcript,
+  and applies `obsClose_of_hCoeff` to prove `prfPad_indCpaRand_hCoeff_security` with tight birthday
+  loss `(q(q-1)/2) / 2^n`.
+
+{docstring prfPadSymEnc}
+
+{docstring prfPadRed}
+
+{docstring prfPad_prf_red}
+
+{docstring prfPadRed_peakStateLe}
+
+{docstring rfPad_hCoeff_obsClose}
+
+{docstring prfPad_indCpaRand_proof}
+
+{docstring prfPad_indCpaRand_hCoeff_security}
+
 # Executable Smoke Tests
 
 Source: [`Main.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/Main.lean).
 
-Running `lake exe constructive_crypto_test` executes seven end-to-end runtime verification suites
+Running `lake exe constructive_crypto_test` executes eleven end-to-end runtime verification suites
 using `AdversaryComp.exec` + `StdGen`, cross-checking exact rational distributions (`Dist.probBool`)
 and printing live verified leaderboards:
 
@@ -162,5 +192,14 @@ and printing live verified leaderboards:
   PRF reduction against a linear toy PRF on `BitVec 2`, and checks `advPRP = 11/15 ≤ 3 * advPRF + 9/16`.
 * *Tight Weight-2 ElGamal IND-CPA-Pub → DDH*: executes `ddh_elGamal_tight_indCpaPub_red` over
   `AddCyclicGroup 6` and confirms exact tightness `advPub = 1 = 2 * (3/7) + 1/7`.
-* *Live Verified Leaderboards*: prints the ranked Feistel (`n=16, q=32`) and ElGamal (`|G|=11`,
+* *Live Verified Proof Leaderboards*: prints the ranked Feistel (`n=16, q=32`) and ElGamal (`|G|=11`,
   both `q=2` and `q=64` regimes) leaderboards and asserts Pareto dominance / frontier invariants.
+* *PRF-Pad `IND-CPA-Rand` via H-Coefficients*: runs `prfPad_prf_red` on a degenerate 2-bit PRF and
+  verifies the exact birthday bound `advEnc = 3/4 ≤ advPRF + 1/4`.
+* *Programmable ROM Hashed ElGamal `OTUC-ROM` → DDH*: executes `ddh_hashedElGamal_rom_red` over
+  `AddCyclicGroup 6` with 2-bit ROM pads and verifies `advROM = 3/4 ≤ advDDH + 3/7`.
+* *Generic Multi-User Hybrid Combinator*: executes `multiUser_hybrid_red` on a 2-user biased coin
+  game and confirms `advMU = 3/4 = 2 * advSU`.
+* *6-Axis Scheme-Design Leaderboard*: prints the live `DDH → IND-CPA-Pub` scheme leaderboard with
+  memory-aware `ATCost` and certifies that `ElGamal + Tight RSR (0-mem)` strictly dominates
+  `ElGamal + Tight RSR (cached)` while `{Hybrid (2q), Tight RSR (0-mem)}` form the 2-point frontier.

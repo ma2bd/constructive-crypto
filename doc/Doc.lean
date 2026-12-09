@@ -62,12 +62,13 @@ first five chapters below):
   Reduction Tier.)
 * *Semantics Layer (`ConstructiveCrypto/Semantics/`)*: Indistinguishability and winning games, exact
   rational advantages, quantitative observational closeness (`ObsClose`), state abstractions,
-  statistical couplings, and Identical-Until-Bad.
+  statistical couplings, Identical-Until-Bad, and Patarin's H-Coefficients lemma (`HCoeff`).
 * *Calculus Layer (`ConstructiveCrypto/Calculus/`)*: Proof-carrying game-hopping trees (`IndProof`,
   `WinProof`), modular substitution (`IndProof.subst`), reduction compilers (`compileInd`,
   `compileWin`), computational soundness, and constructive disjunction.
 * *Cost Layer (`ConstructiveCrypto/Cost/`)*: Pluggable `ResourceAlgebra` cost models (Appendix B.6:
-  query count, `RAMCost`, `ATCost`) and randomized `Printer` lifting (Appendix B.4).
+  query count, `RAMCost`, `ATCost`), memory-tightness (`StateFootprint`, `PeakStateLe`,
+  `PeakStateLeBounded`, `ATCost.withMemory`), and randomized `Printer` lifting (Appendix B.4).
 * *Tactics Layer (`ConstructiveCrypto/Tactic/`)*: Game-hopping proof tactics (`game_hopping`,
   `by_abstraction`, `by_rand_abstraction`, `game_hopping_until_bad`) and constructivity auditing
   (`#audit_constructive` and `Audit.lean`).

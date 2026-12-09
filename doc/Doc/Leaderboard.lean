@@ -115,3 +115,53 @@ Bernstein–Lange score at small `q` and Tight wins at large `q`.
 {docstring elGamalTightParamSubmission}
 
 {docstring elGamalLeaderboard_pareto_frontier}
+
+# Scheme-Design Challenges and Memory-Tightness Leaderboard
+
+`ParametricSchemeChallenge` and `ParametricSchemeSubmission` extend competitive verification from
+fixed-protocol proofs to *joint scheme + reduction design*: contestants submit *both* a strictly
+parametric scheme program (seeing only opaque `Ctx` and metered `Op` calls) and a constructive
+reduction, certified simultaneously on six objective axes (`SchemeSubmissionMetrics`):
+
+1. `schemeOpCost`: metered per-encryption operational `ATCost` of the submitted scheme itself,
+2. `bandwidth`: ciphertext size in abstract group elements or blocks,
+3. `weight`: tightness multiplier `W`,
+4. `statLoss`: additive statistical loss `δ`,
+5. `totalOverheadAT`: memory-aware Bernstein–Lange reduction overhead via `ATCost.withMemory`,
+6. `peakMem`: certified peak reduction state memory in machine words via `PeakStateLeBounded`.
+
+On `ddhPubEncSchemeChallenge`, `elGamalParamScheme` is written purely over `GroupHandle` +
+`GroupOpSpec` (`schemeOpCost = ⟨70, 132⟩`, `bandwidth = 2`), and three verified submissions compete:
+`ElGamal + Hybrid (2q)` (`peakMem = 1`), `ElGamal + Tight RSR (cached)` (`peakMem = 3`), and the
+stateless `ElGamal + Tight RSR (0-mem)` (`ddhTightZeroMemParamCombined`, `peakMem = 0`).
+`ddhSchemeLeaderboard_pareto_and_dominance` proves that for every `PrimeGroupInst` and every `q ≥ 2`,
+the zero-memory tight reduction strictly dominates the cached tight reduction, leaving
+`{Hybrid (2q), Tight RSR (0-mem)}` as the exact 2-point 6-axis Pareto frontier.
+
+{docstring SchemeSubmissionMetrics}
+
+{docstring SchemeSubmissionMetrics.dominates}
+
+{docstring schemeParetoFrontier}
+
+{docstring renderSchemeLeaderboard}
+
+{docstring ParametricSchemeChallenge}
+
+{docstring ParametricSchemeSubmission}
+
+{docstring GroupPubEncScheme}
+
+{docstring elGamalParamScheme}
+
+{docstring ddhPubEncSchemeChallenge}
+
+{docstring ddhTightZeroMemParamCombined}
+
+{docstring elGamalHybridSchemeSubmission}
+
+{docstring elGamalTightCachedSchemeSubmission}
+
+{docstring elGamalTightZeroMemSchemeSubmission}
+
+{docstring ddhSchemeLeaderboard_pareto_and_dominance}

@@ -1,5 +1,7 @@
 import VersoManual
 import ConstructiveCrypto.Examples.Proofs
+import ConstructiveCrypto.Examples.Defs.ROM
+import ConstructiveCrypto.Examples.Defs.MultiUser
 
 open Verso.Genre Manual
 open ConstructiveCrypto
@@ -149,3 +151,57 @@ single `κ * q`-branch PRG distinguisher `ggm_prg_red`!
 {docstring ggm_prg_red}
 
 {docstring ggm_securePRF_security}
+
+# Programmable Random Oracle Model Combinator
+
+Source: [`ConstructiveCrypto/Examples/Defs/ROM.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Defs/ROM.lean).
+
+Provides reusable Random Oracle Model (ROM) combinators (`ROMSpec`, `romOracle`, `ROMSchemeSpec`,
+`withROM`) together with a complete constructive proof of *Hashed ElGamal `OTUC-ROM` from `DDH`*
+(`HashedElGamalOTUCROM`), where both encryption (`c = (g^r, m ⊕ H(pk^r))`) and the adversary share
+a live random oracle `H : G → BitVec n`. The standalone programmable-ROM reduction
+`ddh_hashedElGamal_rom_red` passes `#audit_constructive` with zero `Classical.choice`, and
+`ddh_hashedElGamal_rom_security` proves `adv(D, HashedElGamal-OTUC-ROM) ≤ adv(R(D), DDH) + q / |G|`
+for every `q`-query ROM distinguisher via `BadEventCoupling`.
+
+{docstring ROMSpec}
+
+{docstring romOracle}
+
+{docstring ROMSchemeSpec}
+
+{docstring withROM}
+
+{docstring HashedElGamalOTUCROM}
+
+{docstring ddh_hashedElGamal_rom_red}
+
+{docstring ddh_hashedElGamal_rom_proof}
+
+{docstring ddh_hashedElGamal_rom_security}
+
+# Generic Multi-User Oracle Combinator
+
+Source: [`ConstructiveCrypto/Examples/Defs/MultiUser.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Defs/MultiUser.lean).
+
+Lifts any single-user oracle (`multiUserOracle`) and indistinguishability game (`multiUserGame`)
+to `u` independent users sharing the indexed interface `MultiUserSpec u O : OracleSpec (Fin u × I)`.
+For any pair of executable oracle implementations `(cL, cR : ComputableOracleImpl Op O)`, the
+standalone zero-`Classical.choice` hybrid reduction `multiUser_hybrid_red` embeds a single-user
+challenge into a uniformly chosen user `i : Fin u` while simulating sibling users locally, and
+`singleUser_to_multiUser_security` proves `adv(D, MultiUser u (cL, cR)) ≤ u * adv(R_mu(D), (cL, cR))`
+for unbounded adversaries.
+
+{docstring MultiUserSpec}
+
+{docstring multiUserOracle}
+
+{docstring multiUserGame}
+
+{docstring ComputableOracleImpl}
+
+{docstring multiUser_hybrid_red}
+
+{docstring multiUser_hybrid_proof}
+
+{docstring singleUser_to_multiUser_security}

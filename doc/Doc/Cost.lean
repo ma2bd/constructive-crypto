@@ -53,6 +53,36 @@ families.
 
 {docstring reductionFamily_combine_costBound}
 
+# Memory Tightness and Peak State Footprint
+
+Defined in [`ConstructiveCrypto/Cost/ResourceAlgebra.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Cost/ResourceAlgebra.lean).
+
+To capture Bernstein–Lange's *memory-tightness* criterion (distinguishing $O(1)$-state reductions from
+$O(q)$ lazy-table reductions inside `ATCost`), `StateFootprint` assigns word-count footprints to
+standard reduction state types, `ReductionStateSafe` inductively verifies that every `.setState`
+write stays within a peak word bound, and `OracleReduction.PeakStateLe` /
+`OracleReduction.PeakStateLeBounded` certify unbounded and query-bounded peak memory across
+`liftAdversary`. `ATCost.withMemory` bills persistent silicon memory area (`cellArea * peakMem`)
+monotonically into `ATCost`.
+
+{docstring ATCost.withMemory}
+
+{docstring ATCost.withMemory_mono}
+
+{docstring StateFootprint}
+
+{docstring AdversaryOutputPred}
+
+{docstring ReductionStateSafe}
+
+{docstring OracleReduction.PeakStateLe}
+
+{docstring OracleReduction.PeakStateLe.liftAdversary_safe}
+
+{docstring OracleReduction.PeakStateLeBounded}
+
+{docstring OracleReduction.PeakStateLeBounded.liftAdversary_safe}
+
 # Randomized Printer Lifting
 
 Defined in [`ConstructiveCrypto/Cost/ConstructivityB4.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Cost/ConstructivityB4.lean) (Bernstein–Lange Appendix B.4).

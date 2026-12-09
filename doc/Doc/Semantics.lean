@@ -2,6 +2,7 @@ import VersoManual
 import ConstructiveCrypto.Semantics.Game
 import ConstructiveCrypto.Semantics.ObsClose
 import ConstructiveCrypto.Semantics.UntilBad
+import ConstructiveCrypto.Semantics.HCoeff
 
 open Verso.Genre Manual
 open ConstructiveCrypto
@@ -16,8 +17,9 @@ shortTitle := "Semantics & ObsClose"
 
 The Semantics Layer defines cryptographic security games (`IndGame` and `WinGame`), exact signed/unsigned
 distinguishing advantages, quantitative observational closeness (`ObsClose`), deterministic and
-probabilistic state-abstraction lemmas, quantitative statistical couplings, and the Fundamental
-Lemma of Game-Playing (`UntilBadSpec` / `BadEventCoupling`).
+probabilistic state-abstraction lemmas, quantitative statistical couplings, the Fundamental
+Lemma of Game-Playing (`UntilBadSpec` / `BadEventCoupling`), and Patarin's H-Coefficients
+transcript-ratio method (`HCoeffSpec` / `obsClose_of_hCoeff`).
 
 # Indistinguishability and Winning Games
 
@@ -99,3 +101,30 @@ packages it as an `UntilBadSpec` ready for `IndProof.untilBad`!
 {docstring BadEventCoupling.fundamental}
 
 {docstring untilBadSpec_of_coupling}
+
+# Patarin H-Coefficients Lemma
+
+Defined in [`ConstructiveCrypto/Semantics/HCoeff.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Semantics/HCoeff.lean).
+
+Patarin's H-Coefficients technique bounds the distinguishing advantage between `oReal` and `oIdeal`
+purely by analyzing query-answer transcripts `τ : Transcript O`. `runTranscript` records the exact
+joint distribution over `(output, transcript)` for any (possibly randomized) adversary `D`, and
+`prob_runTranscript_eq` factors it cleanly into an oracle-independent adversary factor
+`advTranscriptProb` times an adversary-independent interpolation probability `interpProb`. Given
+an `HCoeffSpec` bounding the ideal-world bad-transcript probability (`epsBad`) and the good-transcript
+interpolation ratio deficit (`epsRatio`), `obsClose_of_hCoeff` yields
+`ObsClose oReal oIdeal (.ofNat q) (epsBad + epsRatio)`.
+
+{docstring Transcript}
+
+{docstring runTranscript}
+
+{docstring advTranscriptProb}
+
+{docstring interpProb}
+
+{docstring prob_runTranscript_eq}
+
+{docstring HCoeffSpec}
+
+{docstring obsClose_of_hCoeff}

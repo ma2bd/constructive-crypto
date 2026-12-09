@@ -2283,7 +2283,7 @@ private def peakStateLe_of_constBound {OpI I₁ I₂ : Type} {Op : OracleSpec Op
   init_inv      := adversaryOutputPred_true r.initialState
   step_safe q s _ := reductionStateSafe_of_noSet hmem (r.queries q) s
 
-/-- **Verified Scheme Submission 1**: `ElGamal + Hybrid (2q)` (`schemeOpCost = ⟨68, 130⟩`,
+/-- **Verified Scheme Submission 1**: `ElGamal + Hybrid (2q)` (`schemeOpCost = ⟨70, 132⟩`,
 `bandwidth = 2`, `weight = 2q`, `δ = 0`, `stepCost = ⟨73, 135⟩`, `peakMem = 1` word). -/
 def elGamalHybridSchemeSubmission (q : Nat) (hq : 0 < q) :
     ParametricSchemeSubmission (ddhPubEncSchemeChallenge q) where
@@ -2315,7 +2315,7 @@ def elGamalHybridSchemeSubmission (q : Nat) (hq : 0 < q) :
       ⟨(peakStateLe_of_constBound ((ddhHybridParamFamily ctx q).select idx).red
         (fun _ => 1) 1 (fun _ => Nat.le_refl 1)).toBounded⟩⟩
 
-/-- **Verified Scheme Submission 2**: `ElGamal + Tight RSR (cached)` (`schemeOpCost = ⟨68, 130⟩`,
+/-- **Verified Scheme Submission 2**: `ElGamal + Tight RSR (cached)` (`schemeOpCost = ⟨70, 132⟩`,
 `bandwidth = 2`, `weight = 2`, `δ = 1/|G|`, `initCost = ⟨1, 1⟩`, `stepCost = ⟨145, 267⟩`,
 `peakMem = 3` words for caching `(g^a, g^b, g^z) : G × G × G`). -/
 def elGamalTightCachedSchemeSubmission (q : Nat) :
@@ -2348,7 +2348,7 @@ def elGamalTightCachedSchemeSubmission (q : Nat) :
       ⟨(peakStateLe_of_constBound ((ddhTightParamFamily ctx).select idx).red
         (fun _ => 3) 3 (fun _ => Nat.le_refl 3)).toBounded⟩⟩
 
-/-- **Verified Scheme Submission 3**: `ElGamal + Tight RSR (0-mem)` (`schemeOpCost = ⟨68, 130⟩`,
+/-- **Verified Scheme Submission 3**: `ElGamal + Tight RSR (0-mem)` (`schemeOpCost = ⟨70, 132⟩`,
 `bandwidth = 2`, `weight = 2`, `δ = 1/|G|`, `initCost = ⟨0, 0⟩`, `stepCost = ⟨145, 267⟩`,
 `peakMem = 0` words!). Strictly Pareto-dominates `ElGamal + Tight RSR (cached)`! -/
 def elGamalTightZeroMemSchemeSubmission (q : Nat) :

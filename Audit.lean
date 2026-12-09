@@ -54,13 +54,19 @@ private def isConstructiveTarget (n : Name) : Bool :=
   n == ``ConstructiveCrypto.feistel3OpRed2 ||
   n == ``ConstructiveCrypto.feistel3OpRed3 ||
   n == ``ConstructiveCrypto.ddhTightParamCombined ||
+  n == ``ConstructiveCrypto.ddhTightZeroMemParamCombined ||
   n == ``ConstructiveCrypto.ddhHybridParamCombined ||
   n == ``ConstructiveCrypto.ddhTightParamRed ||
+  n == ``ConstructiveCrypto.ddhTightZeroMemParamRed ||
   n == ``ConstructiveCrypto.ddhHybridParamStepRed ||
+  n == ``ConstructiveCrypto.elGamalParamScheme ||
   n == ``ConstructiveCrypto.Examples.feistel3_red1 ||
   n == ``ConstructiveCrypto.Examples.feistel3_red2 ||
   n == ``ConstructiveCrypto.Examples.feistel3_red3 ||
-  n == ``ConstructiveCrypto.Examples.ddhTightRerandRed
+  n == ``ConstructiveCrypto.Examples.ddhTightRerandRed ||
+  n == ``ConstructiveCrypto.Examples.prfPadRed ||
+  n == ``ConstructiveCrypto.Examples.ddhToHashedElGamalROMRed ||
+  n == ``ConstructiveCrypto.Examples.multiUserHybridStepRed
 
 #eval show CoreM Unit from do
   let env ← getEnv

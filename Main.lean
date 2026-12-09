@@ -275,6 +275,107 @@ private def testVerifiedLeaderboards : IO Unit := do
   IO.println ""
   IO.println (renderLeaderboard "ElGamal IND-CPA-Pub (|G|=11, q=64, large-q regime)" ⟨1000, 1000⟩ ((1 : Rat) / 2) eEntries64)
 
+/-! ## Test 8: H-Coefficients PRF-Pad (`prfPad_prf_red`) -/
+
+/-- 2-query IND-CPA-Rand distinguisher against `prfPadSymEnc toyBrokenPRF`:
+for `F_k(r) = r ^^^ k`, encrypting `0#2` twice gives `(r₁, r₁ ^^^ k)` and `(r₂, r₂ ^^^ k)`,
+so `r₁ ^^^ c₁ = r₂ ^^^ c₂ = k` with probability `1`! -/
+private def toyPrfPadAdv :
+    AdversaryComp EmptySpec (SymEncSpec (BitVec 2) (BitVec 2 × BitVec 2)) Bool :=
+  (AdversaryComp.query (0#2)).bind fun p₁ =>
+  (AdversaryComp.query (0#2)).bind fun p₂ =>
+    Comp.pure (decide ((p₁.1 ^^^ p₁.2) = (p₂.1 ^^^ p₂.2)))
+
+private def testHCoeffPrfPad : IO Unit := do
+  let prfAdv := (prfPad_prf_red (Op := EmptySpec) 2).applyToAdversary toyPrfPadAdv
+  let realHits := execPRFTrials 400 true prfAdv 3001
+  let randHits := execPRFTrials 400 false prfAdv 3002
+  let advEnc := unsignedAdvantage EmptyOpEval toyPrfPadAdv
+    (IndCpaRand (prfPadSymEnc toyBrokenPRF)).left
+    (IndCpaRand (prfPadSymEnc toyBrokenPRF)).right
+  let advPRF := unsignedAdvantage EmptyOpEval prfAdv
+    toyBrokenPRF.realOracle
+    (PRF.randomFunctionOracle (BitVec 2) (BitVec 2))
+  let hCoeffLoss : Rat := ((2 * 1 / 2 : Nat) : Rat) / 4
+  assertCheck s!"H-Coeff PRF-Pad IND-CPA-Rand→PRF (real={realHits}/400, rand={randHits}/400, advEnc={advEnc}, advPRF+1/4={advPRF + hCoeffLoss})"
+    (realHits > randHits + 100 && advEnc ≤ advPRF + hCoeffLoss)
+
+/-! ## Test 9: Programmable ROM Hashed ElGamal `OTUC-ROM` (`ddh_hashedElGamal_rom_red`) -/
+
+/-- 3-query ROM adversary breaking Hashed ElGamal `OTUC-ROM` on `AddCyclicGroup 6`:
+queries `pk ← getPK`, `(gb, ct) ← enc(0#2)`, solves `sk = log(pk)`, queries `pad ← H(gb^sk)`,
+and outputs `decide (ct = pad)`! -/
+private def toyHashedElGamalROMAdv :
+    AdversaryComp EmptySpec (HashedElGamalROMSpec (AddCyclicGroup 6) 2) Bool :=
+  (AdversaryComp.query (O := HashedElGamalROMSpec (AddCyclicGroup 6) 2) (.inl (.inl ()))).bind fun pk =>
+  (AdversaryComp.query (O := HashedElGamalROMSpec (AddCyclicGroup 6) 2) (.inl (.inr 0#2))).bind fun res =>
+    match res with
+    | none => Comp.pure false
+    | some (gb, ct) =>
+      let sk := (FiniteCyclicGroup.log pk).val
+      let shared := FiniteCyclicGroup.pow gb sk
+      (AdversaryComp.query (O := HashedElGamalROMSpec (AddCyclicGroup 6) 2) (.inr shared)).bind fun pad =>
+        Comp.pure (decide (ct = pad))
+
+private def testHashedElGamalROM : IO Unit := do
+  let ddhAdv := (ddh_hashedElGamal_rom_red (Op := EmptySpec) (AddCyclicGroup 6) 2).applyToAdversary
+    toyHashedElGamalROMAdv
+  let realHits := execDDHTrials 400 true ddhAdv 4001
+  let randHits := execDDHTrials 400 false ddhAdv 4002
+  let advROM := unsignedAdvantage EmptyOpEval toyHashedElGamalROMAdv
+    (hashedElGamalROMReal (AddCyclicGroup 6) 2)
+    (hashedElGamalROMIdeal (AddCyclicGroup 6) 2)
+  let advDDH := unsignedAdvantage EmptyOpEval ddhAdv
+    (ddhRealOracle (AddCyclicGroup 6))
+    (ddhIdealOracle (AddCyclicGroup 6))
+  let romLoss : Rat := (3 : Rat) / 7
+  assertCheck s!"Programmable ROM Hashed ElGamal→DDH (real={realHits}/400, rand={randHits}/400, advROM={advROM}, advDDH+3/7={advDDH + romLoss})"
+    (realHits > randHits + 100 && advROM ≤ advDDH + romLoss)
+
+/-! ## Test 10: Generic Multi-User Hybrid Reduction (`multiUser_hybrid_red`) -/
+
+/-- Computable single-user real/ideal coin oracle (`true` vs uniform `Bool`). -/
+private def coinRealComp : ComputableOracleImpl EmptySpec (singleSpec Unit Bool) where
+  stateType := Unit
+  initialState := Comp.pure ()
+  queries _ _ := Comp.pure (true, ())
+
+private def coinIdealComp : ComputableOracleImpl EmptySpec (singleSpec Unit Bool) where
+  stateType := Unit
+  initialState := Comp.pure ()
+  queries _ _ := (AdversaryComp.sample Bool).bind fun b => Comp.pure (b, ())
+
+/-- 2-user adversary querying user 0 and user 1 and returning `b₀ && b₁`. -/
+private def toyTwoUserAdv :
+    AdversaryComp EmptySpec (MultiUserSpec 2 (singleSpec Unit Bool)) Bool :=
+  (AdversaryComp.query (⟨0, by decide⟩, ())).bind fun b₀ =>
+  (AdversaryComp.query (⟨1, by decide⟩, ())).bind fun b₁ =>
+    Comp.pure (b₀ && b₁)
+
+private def testMultiUserHybrid : IO Unit := do
+  let suAdv := (multiUser_hybrid_red 2 (by decide) coinRealComp coinIdealComp).applyToAdversary toyTwoUserAdv
+  let oL := coinRealComp.toOracleImpl EmptyOpEval
+  let oR := coinIdealComp.toOracleImpl EmptyOpEval
+  let advMU := unsignedAdvantage EmptyOpEval toyTwoUserAdv
+    (multiUserOracle 2 oL) (multiUserOracle 2 oR)
+  let advSU := unsignedAdvantage EmptyOpEval suAdv oL oR
+  -- Exact: `advMU = 1 - 1/4 = 3/4`, `advSU = 3/8`, so `2 * advSU = 3/4 = advMU`!
+  assertCheck s!"Generic 2-User Multi-User Hybrid (advMU={advMU}, 2*advSU={2 * advSU})"
+    (advMU == (3 : Rat) / 4 && advSU == (3 : Rat) / 8 && advMU ≤ 2 * advSU)
+
+/-! ## Test 11: Live 6-Axis Scheme-Design & Memory-Tightness Leaderboard -/
+
+private def testSchemeDesignLeaderboard : IO Unit := do
+  let mHyb     := (elGamalHybridSchemeSubmission 32 (by decide)).metrics benchGroup11Inst
+  let mCached  := (elGamalTightCachedSchemeSubmission 32).metrics benchGroup11Inst
+  let mZeroMem := (elGamalTightZeroMemSchemeSubmission 32).metrics benchGroup11Inst
+  let board := [mHyb, mCached, mZeroMem]
+  assertCheck "DDH Scheme Leaderboard (q=32): Tight(0-mem) dominates Tight(cached); 2-point Pareto frontier"
+    (mZeroMem.dominates mCached && !(mHyb.dominates mZeroMem) && !(mZeroMem.dominates mHyb) &&
+     (schemeParetoFrontier board).length == 2)
+  IO.println ""
+  IO.println (renderSchemeLeaderboard "DDH → IND-CPA-Pub PKE Design (|G|=11, q=32, 6-axis + PeakMem)" board)
+
 /-- Entry point for executable reduction smoke tests. -/
 def main : IO Unit := do
   IO.println "=== ConstructiveCrypto Executable Reduction Smoke Tests ==="
@@ -285,4 +386,8 @@ def main : IO Unit := do
   testLubyRackoffFeistel
   testTightElGamalIndCpaPub
   testVerifiedLeaderboards
+  testHCoeffPrfPad
+  testHashedElGamalROM
+  testMultiUserHybrid
+  testSchemeDesignLeaderboard
   IO.println "\nAll executable smoke tests PASSED!"
