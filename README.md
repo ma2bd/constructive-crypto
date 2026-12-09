@@ -4,6 +4,8 @@ A pure Lean 4.36 framework (zero Mathlib, zero external solvers) for **construct
 
 Every reduction proof from a protocol $P$ to assumptions $A_1, \dots, A_n$ is a proof-carrying AST (`IndProof` or `WinProof`) that compiles into explicit, executable, **zero-`Classical.choice`** attack programs converting an attack on $P$ into concrete attacks on $A_1, \dots, A_n$, paired with machine-checked exact rational advantage bounds and pluggable cost bounds.
 
+**Read the live manual at [ma2bd.github.io/constructive-crypto](https://ma2bd.github.io/constructive-crypto/)** — a Verso manual (`doc/`) built as a sibling Lake package that pulls every declaration, signature, and docstring straight from the Lean source at build time.
+
 ---
 
 ## Quick Start
