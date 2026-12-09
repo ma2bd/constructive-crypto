@@ -7,7 +7,7 @@ Hopscotch parity proof (`OneTimeSecrecyImpliesIndCPAPub`): proves that any publi
 scheme `E` satisfying 1-message `OneTimeSecrecy` also satisfies multi-message `IndCpaPub` against
 any `q`-query adversary, using:
 - `IndProof.longSequence q (.ofNat q)` (parameterized hybrid chain)
-- `CorrectAbstractionB` (indexed query-bounded state abstraction)
+- `CorrectAbstractionBounded` (indexed query-bounded state abstraction)
 - Compiles to a single 0-`Classical.choice` reduction `ots_to_indCpaPub_red` that uniformly
   samples a hybrid index `i ← Fin q` and embeds the `OneTimeSecrecy` challenge into query `i`!
 -/
@@ -45,43 +45,43 @@ def otsToIndCpaPubStepRed {PK SK M KR ER C : Type} [ComputableSample ER]
   initialState := Comp.pure 0
   queries query :=
     match query with
-    | .inl () => queryRed (Sum.inl ())
+    | .inl () => ReductionComp.query (Sum.inl ())
     | .inr p  =>
-      getRed.bind fun cnt =>
-      (setRed (cnt + 1)).bind fun _ =>
+      ReductionComp.get.bind fun cnt =>
+      (ReductionComp.set (cnt + 1)).bind fun _ =>
       if cnt < i.val then
-        (queryRed (Sum.inl ())).bind fun pk =>
-        (sampleRed ER).bind fun r =>
+        (ReductionComp.query (Sum.inl ())).bind fun pk =>
+        (ReductionComp.sample ER).bind fun r =>
         Comp.pure (E.enc pk p.2 r)
       else if cnt = i.val then
-        (queryRed (Sum.inr p)).bind fun opt =>
+        (ReductionComp.query (Sum.inr p)).bind fun opt =>
         match opt with
         | some c => Comp.pure c
         | none =>
-          (queryRed (Sum.inl ())).bind fun pk =>
-          (sampleRed ER).bind fun r =>
+          (ReductionComp.query (Sum.inl ())).bind fun pk =>
+          (ReductionComp.sample ER).bind fun r =>
           Comp.pure (E.enc pk p.1 r)
       else
-        (queryRed (Sum.inl ())).bind fun pk =>
-        (sampleRed ER).bind fun r =>
+        (ReductionComp.query (Sum.inl ())).bind fun pk =>
+        (ReductionComp.sample ER).bind fun r =>
         Comp.pure (E.enc pk p.1 r)
 
 /-- Standalone 0-`Classical.choice` reduction family of weight `q` from `IndCpaPub` to
 `OneTimeSecrecy`. -/
 def ots_to_indCpaPub_family {PK SK M KR ER C : Type} [ComputableSample ER]
     (E : PubEnc PK SK M KR ER C) (q : Nat) :
-    RedFamily Op (pairSpec Unit PK (M × M) (Option C)) (PubLoRSpec PK M C) :=
-  RedFamily.family q (fun i => RedFamily.single { red := otsToIndCpaPubStepRed E q i, flip := false })
+    ReductionFamily Op (pairSpec Unit PK (M × M) (Option C)) (PubLoRSpec PK M C) :=
+  ReductionFamily.family q (fun i => ReductionFamily.single { red := otsToIndCpaPubStepRed E q i, flip := false })
 
 /-- Helper: `ots_to_indCpaPub_family E q` has weight `q`. -/
 theorem ots_to_indCpaPub_family_weight {PK SK M KR ER C : Type} [ComputableSample ER]
     (E : PubEnc PK SK M KR ER C) (q : Nat) :
     (ots_to_indCpaPub_family (Op := Op) E q).weight = q := by
-  have hsum : ∀ n : Nat, RedFamily.sumFinNat n (fun _ => 1) = n := by
+  have hsum : ∀ n : Nat, ReductionFamily.sumFinNat n (fun _ => 1) = n := by
     intro n
     induction n with
     | zero => rfl
-    | succ m ih => simp only [RedFamily.sumFinNat, ih]
+    | succ m ih => simp only [ReductionFamily.sumFinNat, ih]
   exact hsum q
 
 /-- Standalone 0-`Classical.choice` combined attack against `OneTimeSecrecy` (for `0 < q`):
@@ -104,7 +104,7 @@ private theorem ots_step_obsEq {PK SK M KR ER C : Type}
   obs_eq_by_abstraction (fun st : PK × Nat => (st.2, (st.1, decide (i.val < st.2))))
   refine ⟨?_, ?_⟩
   · simp only [otsHybridOracle, OracleReduction.apply, otsToIndCpaPubStepRed, PubEnc.otsOracle,
-      evalAdvState_pure, Dist.map_map, Nat.not_lt_zero, decide_false]
+      evalAdversaryState_pure, Dist.map_map, Nat.not_lt_zero, decide_false]
     rfl
   · intro query ⟨pk, cnt⟩
     cases query with
@@ -116,7 +116,7 @@ private theorem ots_step_obsEq {PK SK M KR ER C : Type}
         have hdec1 : decide (i.val < cnt) = false := by simp; omega
         have hdec2 : decide (i.val < cnt + 1) = false := by simp; omega
         simp only [otsHybridOracle, OracleReduction.apply, otsToIndCpaPubStepRed, PubEnc.otsOracle,
-          evalRed_bind, evalRed_getRed, evalRed_setRed, evalRed_queryRed, evalRed_sampleRed,
+          evalReduction_bind, evalReduction_get, evalReduction_set, evalReduction_query, evalReduction_sample,
           hlt, hltB, hdec1, ↓reduceIte, Dist.pure_bind, Dist.map_pure, Dist.bind_map, Dist.map_map]
         apply congrArg (Dist.bind (ComputableSample.uniformDist ER))
         funext r
@@ -128,7 +128,7 @@ private theorem ots_step_obsEq {PK SK M KR ER C : Type}
           | false =>
             have hnlt : ¬ (i.val < (Fin.castSucc i).val) := by dsimp [Fin.castSucc]; omega
             simp only [otsHybridOracle, OracleReduction.apply, otsToIndCpaPubStepRed, PubEnc.otsOracle,
-              evalRed_bind, evalRed_getRed, evalRed_setRed, evalRed_queryRed, hlt, hnlt,
+              evalReduction_bind, evalReduction_get, evalReduction_set, evalReduction_query, hlt, hnlt,
               decide_false, Bool.false_eq_true, ↓reduceIte, Dist.pure_bind, Dist.bind_map,
               Dist.map_map]
             apply congrArg (Dist.bind (ComputableSample.uniformDist ER))
@@ -137,7 +137,7 @@ private theorem ots_step_obsEq {PK SK M KR ER C : Type}
           | true =>
             have hltS : i.val < (Fin.succ i).val := by dsimp [Fin.succ]; omega
             simp only [otsHybridOracle, OracleReduction.apply, otsToIndCpaPubStepRed, PubEnc.otsOracle,
-              evalRed_bind, evalRed_getRed, evalRed_setRed, evalRed_queryRed, hlt, hltS,
+              evalReduction_bind, evalReduction_get, evalReduction_set, evalReduction_query, hlt, hltS,
               decide_false, Bool.false_eq_true, ↓reduceIte, Dist.pure_bind, Dist.bind_map,
               Dist.map_map]
             apply congrArg (Dist.bind (ComputableSample.uniformDist ER))
@@ -148,7 +148,7 @@ private theorem ots_step_obsEq {PK SK M KR ER C : Type}
           have hdec1 : decide (i.val < cnt) = true := by simp; omega
           have hdec2 : decide (i.val < cnt + 1) = true := by simp; omega
           simp only [otsHybridOracle, OracleReduction.apply, otsToIndCpaPubStepRed, PubEnc.otsOracle,
-            evalRed_bind, evalRed_getRed, evalRed_setRed, evalRed_queryRed, evalRed_sampleRed,
+            evalReduction_bind, evalReduction_get, evalReduction_set, evalReduction_query, evalReduction_sample,
             hlt, heq, hnltB, hdec1, ↓reduceIte, Dist.pure_bind, Dist.map_pure, Dist.bind_map,
             Dist.map_map]
           apply congrArg (Dist.bind (ComputableSample.uniformDist ER))
@@ -161,7 +161,7 @@ private theorem ots_last_obsEqBounded {PK SK M KR ER C : Type}
     [ComputableSample KR] [ComputableSample ER]
     (E : PubEnc PK SK M KR ER C) (q : Nat) :
     ObsEqBounded (E.indCpaPubOracle true) (otsHybridOracle E q (Fin.last q)) (.ofNat q) := by
-  apply obsEqBounded_of_correctAbstractionB _ _ (fun k (pk : PK) => (pk, q - k)) q
+  apply obsEqBounded_of_correctAbstractionBounded _ _ (fun k (pk : PK) => (pk, q - k)) q
   refine ⟨?_, ?_⟩
   · simp only [PubEnc.indCpaPubOracle, otsHybridOracle, Nat.sub_self, Dist.map_map]
   · intro query k hk pk
@@ -215,22 +215,22 @@ def ots_to_indCpaPub_proof {PK SK M KR ER C : Type}
 theorem ots_to_indCpaPub_security {PK SK M KR ER C : Type}
     [ComputableSample KR] [ComputableSample ER]
     (E : PubEnc PK SK M KR ER C) (q : Nat) (hq : 0 < q)
-    (D : AdvComp Op (PubLoRSpec PK M C) Bool) (hD : AdvQueryLe (.ofNat q) D) :
-    advUnsigned evalOp D (E.indCpaPubOracle false) (E.indCpaPubOracle true) ≤
-    (q : Rat) * advUnsigned evalOp ((ots_to_indCpaPub_red (Op := Op) E q hq).applyToAdv D)
+    (D : AdversaryComp Op (PubLoRSpec PK M C) Bool) (hD : AdversaryQueryLe (.ofNat q) D) :
+    unsignedAdvantage evalOp D (E.indCpaPubOracle false) (E.indCpaPubOracle true) ≤
+    (q : Rat) * unsignedAdvantage evalOp ((ots_to_indCpaPub_red (Op := Op) E q hq).applyToAdversary D)
       (E.otsOracle false) (E.otsOracle true) := by
   have hs := computationalSoundness_ind (ots_to_indCpaPub_proof (evalOp := evalOp) E q) D hD
   let rf := ots_to_indCpaPub_family (Op := Op) E q
   have hrw : (compileInd (ots_to_indCpaPub_proof (evalOp := evalOp) E q)).indUnsignedSum evalOp D =
-      (redFamilyWeightedAdv evalOp rf D (E.otsOracle false) (E.otsOracle true)).abs := by
+      (reductionFamilyWeightedAdvantage evalOp rf D (E.otsOracle false) (E.otsOracle true)).abs := by
     dsimp only [IndReductionBundle.indUnsignedSum, ots_to_indCpaPub_proof, IndProof.longStep,
-      compileInd, IndReductionBundle.append, IndReductionBundle.pureLoss, IndReductionBundle.rcomp,
+      compileInd, IndReductionBundle.append, IndReductionBundle.pureLoss, IndReductionBundle.precompose,
       IndReductionBundle.family, IndAssumptions.single, IndProof.ofObsEq, IndProof.ofObsEqBounded,
       IndProof.reductionTop, rf, ots_to_indCpaPub_family]
     simp only [List.map_cons, List.map_nil, sumRat_cons, sumRat_nil, ↓reduceDIte,
-      redFamilyWeightedAdv_append, redFamilyWeightedAdv_empty, redFamilyWeightedAdv_family,
-      redFamilyWeightedAdv_rcomp, redFamilyWeightedAdv_single, OrientedReduction.identity,
-      advSigned_oriented_false, advSigned_identity_applyToAdv]
+      reductionFamilyWeightedAdvantage_append, reductionFamilyWeightedAdvantage_empty, reductionFamilyWeightedAdvantage_family,
+      reductionFamilyWeightedAdvantage_precompose, reductionFamilyWeightedAdvantage_single, OrientedReduction.identity,
+      signedAdvantage_oriented_false, signedAdvantage_identity_applyToAdversary]
     have h0 : ∀ x : Rat, (0 + (x + 0)).abs + 0 = x.abs := fun x => by grind
     rw [h0]
     congr 1
@@ -240,7 +240,7 @@ theorem ots_to_indCpaPub_security {PK SK M KR ER C : Type}
     IndReductionBundle.winSum_empty _ _ _
   have hstat : (compileInd (ots_to_indCpaPub_proof (evalOp := evalOp) E q)).statLoss = 0 := by
     dsimp only [ots_to_indCpaPub_proof, IndProof.longStep, compileInd, IndReductionBundle.append,
-      IndReductionBundle.pureLoss, IndReductionBundle.rcomp, IndReductionBundle.family,
+      IndReductionBundle.pureLoss, IndReductionBundle.precompose, IndReductionBundle.family,
       IndProof.ofObsEq, IndProof.ofObsEqBounded, IndProof.reductionTop]
     have hzero : sumRat ((List.finRange q).map fun _ => (0 : Rat) + ((0 : Rat) + (0 : Rat))) = 0 := by
       have hz : (fun _ : Fin q => (0 : Rat) + ((0 : Rat) + (0 : Rat))) = (fun _ => 0) := by
@@ -249,10 +249,10 @@ theorem ots_to_indCpaPub_security {PK SK M KR ER C : Type}
     rw [hzero]; grind
   rw [hrw, hwin, hstat] at hs
   have hwtPos : 0 < rf.weight := by rw [ots_to_indCpaPub_family_weight]; exact hq
-  have habs := redFamilyWeightedAdv_abs_combine evalOp rf hwtPos D
+  have habs := reductionFamilyWeightedAdvantage_abs_combine evalOp rf hwtPos D
     (E.otsOracle false) (E.otsOracle true)
   rw [habs, ots_to_indCpaPub_family_weight] at hs
-  change advUnsigned evalOp D _ _ ≤ (q : Rat) * advUnsigned evalOp ((rf.combine hwtPos).applyToAdv D) _ _
+  change unsignedAdvantage evalOp D _ _ ≤ (q : Rat) * unsignedAdvantage evalOp ((rf.combine hwtPos).applyToAdversary D) _ _
   grind
 
 end OtsToIndCpaPub

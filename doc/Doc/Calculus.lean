@@ -76,8 +76,8 @@ Defined in [`ConstructiveCrypto/Calculus/ProofTree.lean`](https://github.com/ma2
 
 Defined in [`ConstructiveCrypto/Calculus/Compile.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Calculus/Compile.lean).
 
-`compileInd` traverses an `IndProof` tree and produces an `IndReductionBundle`: a `RedFamily` for
-every indistinguishability assumption `j`, a `WinRedFamily` for every winning-game assumption `ℓ`,
+`compileInd` traverses an `IndProof` tree and produces an `IndReductionBundle`: a `ReductionFamily` for
+every indistinguishability assumption `j`, a `WinReductionFamily` for every winning-game assumption `ℓ`,
 and an exact rational statistical loss `statLoss`. Calling `indAttack` or `winAttack` extracts a
 single executable attack program for any active assumption! `compileWin` performs the corresponding
 compilation for `WinProof`.
@@ -106,7 +106,7 @@ Every compiled `IndReductionBundle` satisfies:
    terms and `statLoss`.
 2. *Unsigned Master Bound (`computationalSoundness_ind`)*: unsigned advantage is bounded by the
    sum of unsigned assumption advantages plus winning-game probabilities plus `statLoss`.
-3. *Constructive Disjunction (`constructive_disjunction_ind`)*: if `advUnsigned D o₁ o₂ - statLoss`
+3. *Constructive Disjunction (`constructive_disjunction_ind`)*: if `unsignedAdvantage D o₁ o₂ - statLoss`
    is strictly positive, then *either* one of the compiled indistinguishability attacks achieves
    advantage at least `(adv - statLoss) / totalWeight`, *or* one of the compiled winning-game
    attacks achieves winning probability at least `(adv - statLoss) / totalWeight`.

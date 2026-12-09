@@ -211,7 +211,7 @@ def PubEnc.idealRandOracle {PK SK M KR ER C : Type}
 real encryption vs uniform ciphertext (intended for 1 encryption query, matching Hopscotch!).
 Here we encode the single-shot challenge directly as `SinglePubEncSpec`: query `m : Msg` returns
 `(pk, c)` — or even cleaner, `PubEncSpec` with `q_b = 1` encryption query!
-To keep query bounds completely clean (since `AdvQueryLe` counts all oracle calls), we also
+To keep query bounds completely clean (since `AdversaryQueryLe` counts all oracle calls), we also
 provide the exact single-shot `OTUC-Pub` oracle where `State = PK` is returned alongside the
 ciphertext or queried via `singleSpec Msg (PK × C)` / `PubEncSpec`! Let's follow Hopscotch's
 exact interface: `PubEncSpec` where `otucPubReal` and `otucPubIdeal` sample a single encryption

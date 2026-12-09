@@ -16,7 +16,7 @@ Unlike asymptotic/keyed-hash reductions that fail against precomputation on a fi
    — a standalone **fixed-hash collision finder** outputting `(m₁, m₂)` with `m₁ ≠ m₂ ∧ H m₁ = H m₂`!
 
 Proves the exact concrete security bound:
-`advWin A (EUFCMAGame (hashThenPrfMac F H)) ≤ advUnsigned (hashMac_prf_red A) F RF + advWin (hashMac_cr_red A) (CR H) + 1 / |Tag|`.
+`winProbability A (EUFCMAGame (hashThenPrfMac F H)) ≤ unsignedAdvantage (hashMac_prf_red A) F RF + winProbability (hashMac_cr_red A) (CR H) + 1 / |Tag|`.
 -/
 
 namespace ConstructiveCrypto.Examples
@@ -37,12 +37,12 @@ def hashMac_prf_red {Msg Digest Tag : Type} [DecidableEq Msg] [DecidableEq Tag]
     { stateType := List Msg
       initialState := Comp.pure []
       queries m :=
-        getRed.bind fun qs =>
-        (setRed (m :: qs)).bind fun _ =>
-        queryRed (H.eval m) }
+        ReductionComp.get.bind fun qs =>
+        (ReductionComp.set (m :: qs)).bind fun _ =>
+        ReductionComp.query (H.eval m) }
   finalize out qs :=
     if out.1 ∈ qs then Comp.pure false
-    else (queryAdv (H.eval out.1)).bind fun t' => Comp.pure (decide (t' = out.2))
+    else (AdversaryComp.query (H.eval out.1)).bind fun t' => Comp.pure (decide (t' = out.2))
 
 /-- Scan a message log for a message `m ≠ m*` colliding with `m*` under `H`. -/
 def findCollision {Msg Digest : Type} [DecidableEq Msg] [DecidableEq Digest]
@@ -80,7 +80,7 @@ theorem findCollision_spec {Msg Digest : Type} [DecidableEq Msg] [DecidableEq Di
         · exact ih.2 hnone m hrest
 
 /-- Explicit 0-`Classical.choice` fixed-hash collision finder extracted from a forger `A` against
-`E_k ∘ H`: simulates the ideal `RF ∘ H` signing oracle locally using `sampleRed Tag`, then scans
+`E_k ∘ H`: simulates the ideal `RF ∘ H` signing oracle locally using `ReductionComp.sample Tag`, then scans
 the queried message log for a collision `(m, m*)` with `A`'s forgery message `m*`! -/
 def hashMac_cr_red {Msg Digest Tag : Type}
     [DecidableEq Msg] [DecidableEq Digest] [ComputableSample Tag]
@@ -91,14 +91,14 @@ def hashMac_cr_red {Msg Digest Tag : Type}
       initialState := Comp.pure ([], [])
       queries m :=
         let d := H.eval m
-        getRed.bind fun st =>
+        ReductionComp.get.bind fun st =>
         match RFTable.lookup st.1 d with
         | some t =>
-          (setRed (st.1, m :: st.2)).bind fun _ =>
+          (ReductionComp.set (st.1, m :: st.2)).bind fun _ =>
           Comp.pure t
         | none =>
-          (sampleRed Tag).bind fun t =>
-          (setRed ((d, t) :: st.1, m :: st.2)).bind fun _ =>
+          (ReductionComp.sample Tag).bind fun t =>
+          (ReductionComp.set ((d, t) :: st.1, m :: st.2)).bind fun _ =>
           Comp.pure t }
   finalize out st :=
     match findCollision H out.1 st.2 with
@@ -113,43 +113,43 @@ runs `A` with lazy `RF(H(·))` signing oracle; `A` wins if `m* ∉ qs` and query
 `H(m*)` produces `t*`! -/
 private def idealHashMacDist {Msg Digest Tag : Type}
     [DecidableEq Msg] [DecidableEq Digest] [DecidableEq Tag] [ComputableSample Tag]
-    (H : FixedHash Msg Digest) (A : AdvComp Op (singleSpec Msg Tag) (Msg × Tag)) :
+    (H : FixedHash Msg Digest) (A : AdversaryComp Op (singleSpec Msg Tag) (Msg × Tag)) :
     Dist Bool :=
-  AdvComp.run evalOp ((hashMac_prf_red (Op := Op) H).applyToAdv A)
+  AdversaryComp.run evalOp ((hashMac_prf_red (Op := Op) H).applyToAdversary A)
     (PRF.randomFunctionOracle Digest Tag)
 
-/-- Generic helper: running `r.applyToAdv A` against `o` equals running `A` against
+/-- Generic helper: running `r.applyToAdversary A` against `o` equals running `A` against
 `r.red.apply evalOp o` and then running `r.finalize` on the resulting output & states. -/
 private theorem runWithState_winRed {I₁ I₂ Out₁ Out₂ : Type}
     {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
-    (r : WinReduction Op O₁ O₂ Out₁ Out₂) (o : OracleImpl O₁) (A : AdvComp Op O₂ Out₂) :
-    AdvComp.runWithState evalOp (r.applyToAdv A) o =
-    (AdvComp.runWithState evalOp A (r.red.apply evalOp o)).bind fun p =>
-      OracleReduction.evalAdvState evalOp o.queries (r.finalize p.1 p.2.1) p.2.2 := by
+    (r : WinReduction Op O₁ O₂ Out₁ Out₂) (o : OracleImpl O₁) (A : AdversaryComp Op O₂ Out₂) :
+    AdversaryComp.runWithState evalOp (r.applyToAdversary A) o =
+    (AdversaryComp.runWithState evalOp A (r.red.apply evalOp o)).bind fun p =>
+      OracleReduction.evalAdversaryState evalOp o.queries (r.finalize p.1 p.2.1) p.2.2 := by
   rw [OracleReduction.goodDoubleAction_withState]
   dsimp only [OracleReduction.apply]
   rw [Dist.bind_map]
-  unfold WinReduction.applyToAdv AdvComp.runWithState
-  simp only [← OracleReduction.evalAdvState_eq_simulate, OracleReduction.evalAdvState_bind,
+  unfold WinReduction.applyToAdversary AdversaryComp.runWithState
+  simp only [← OracleReduction.evalAdversaryState_eq_simulate, OracleReduction.evalAdversaryState_bind,
     Dist.bind_assoc]
 
-/-- Helper 1: running `hashMac_prf_red H |>.applyToAdv A` against `F.realOracle` outputs `true`
-with probability **EXACTLY** `advWin evalOp A (EUFCMAGame (hashThenPrfMac F H))`! -/
+/-- Helper 1: running `hashMac_prf_red H |>.applyToAdversary A` against `F.realOracle` outputs `true`
+with probability **EXACTLY** `winProbability evalOp A (EUFCMAGame (hashThenPrfMac F H))`! -/
 private theorem hashMac_prf_real_eq {Key Msg Digest Tag : Type}
     [DecidableEq Msg] [DecidableEq Tag] [ComputableSample Key]
     (F : PRF Key Digest Tag) (H : FixedHash Msg Digest)
-    (A : AdvComp Op (singleSpec Msg Tag) (Msg × Tag)) :
-    Dist.probBool (AdvComp.run evalOp ((hashMac_prf_red (Op := Op) H).applyToAdv A) F.realOracle) =
-    advWin evalOp A (EUFCMAGame (hashThenPrfMac F H)) := by
-  unfold AdvComp.run advWin EUFCMAGame hashThenPrfMac MAC.ofFn
+    (A : AdversaryComp Op (singleSpec Msg Tag) (Msg × Tag)) :
+    Dist.probBool (AdversaryComp.run evalOp ((hashMac_prf_red (Op := Op) H).applyToAdversary A) F.realOracle) =
+    winProbability evalOp A (EUFCMAGame (hashThenPrfMac F H)) := by
+  unfold AdversaryComp.run winProbability EUFCMAGame hashThenPrfMac MAC.ofFn
   rw [runWithState_winRed]
-  have hrun : AdvComp.runWithState evalOp A ((hashMac_prf_red (Op := Op) H).red.apply evalOp F.realOracle) =
-      (AdvComp.runWithState evalOp A (MAC.ofFn (fun k m => F.eval k (H.eval m))).signOracle).map
+  have hrun : AdversaryComp.runWithState evalOp A ((hashMac_prf_red (Op := Op) H).red.apply evalOp F.realOracle) =
+      (AdversaryComp.runWithState evalOp A (MAC.ofFn (fun k m => F.eval k (H.eval m))).signOracle).map
         (fun p => (p.1, (p.2.2, p.2.1))) := by
-    have hcore : ∀ (c : AdvComp Op (singleSpec Msg Tag) (Msg × Tag)) (qs : List Msg) (k : Key),
-        OracleReduction.evalAdvState evalOp ((hashMac_prf_red (Op := Op) H).red.apply evalOp F.realOracle).queries
+    have hcore : ∀ (c : AdversaryComp Op (singleSpec Msg Tag) (Msg × Tag)) (qs : List Msg) (k : Key),
+        OracleReduction.evalAdversaryState evalOp ((hashMac_prf_red (Op := Op) H).red.apply evalOp F.realOracle).queries
           c (qs, k) =
-        (OracleReduction.evalAdvState evalOp
+        (OracleReduction.evalAdversaryState evalOp
           (MAC.ofFn (fun k m => F.eval k (H.eval m))).signOracle.queries c (k, qs)).map
           (fun p => (p.1, (p.2.2, p.2.1))) := by
       intro c
@@ -159,18 +159,18 @@ private theorem hashMac_prf_real_eq {Key Msg Digest Tag : Type}
         intro qs k
         cases i with
         | oracle m =>
-          simp only [OracleReduction.evalAdvState, OracleReduction.apply, hashMac_prf_red,
-            evalRed_bind, evalRed_getRed, evalRed_setRed, evalRed_queryRed,
+          simp only [OracleReduction.evalAdversaryState, OracleReduction.apply, hashMac_prf_red,
+            evalReduction_bind, evalReduction_get, evalReduction_set, evalReduction_query,
             PRF.realOracle, MAC.signOracle, MAC.ofFn, Dist.pure_bind, Dist.map_pure]
           exact ih (F.eval k (H.eval m)) (m :: qs) k
         | rand rd =>
-          simp only [OracleReduction.evalAdvState, Dist.map_bind]
+          simp only [OracleReduction.evalAdversaryState, Dist.map_bind]
           apply congrArg (Dist.bind (RandSpec.toDist rd))
           funext x; exact ih x qs k
         | op p => exact ih (evalOp p) qs k
-    simp only [AdvComp.runWithState, ← OracleReduction.evalAdvState_eq_simulate]
+    simp only [AdversaryComp.runWithState, ← OracleReduction.evalAdversaryState_eq_simulate]
     dsimp only [OracleReduction.apply, hashMac_prf_red, PRF.realOracle, MAC.signOracle]
-    simp only [evalAdvState_pure, Dist.bind_assoc, Dist.pure_bind, Dist.bind_map, Dist.map_bind]
+    simp only [evalAdversaryState_pure, Dist.bind_assoc, Dist.pure_bind, Dist.bind_map, Dist.map_bind]
     apply congrArg (Dist.bind (ComputableSample.uniformDist Key))
     funext k
     exact hcore A [] k
@@ -184,8 +184,8 @@ private theorem hashMac_prf_real_eq {Key Msg Digest Tag : Type}
   dsimp only [hashMac_prf_red]
   by_cases hmem : mStar ∈ qs
   · simp [hmem, Dist.expect_pure]
-  · simp [hmem, OracleReduction.evalAdvState_bind, evalAdvState_queryAdv,
-      evalAdvState_pure, Dist.pure_bind, Dist.map_pure, Dist.expect_pure]
+  · simp [hmem, OracleReduction.evalAdversaryState_bind, evalAdversaryState_query,
+      evalAdversaryState_pure, Dist.pure_bind, Dist.map_pure, Dist.expect_pure]
 
 /-- Helper 2: Exact probability of hitting any fixed `t* : Tag` with a fresh uniform draw from `Tag`
 is `1 / ComputableSample.card Tag`! -/
@@ -220,22 +220,22 @@ same joint distribution over `((m*, t*), (tbl, qs))` as running `hashMac_cr_red 
 `emptyOracleImpl`, AND every state in its support satisfies `TableMatchesLog H tbl qs`! -/
 private theorem hashMac_ideal_bound {Msg Digest Tag : Type}
     [DecidableEq Msg] [DecidableEq Digest] [DecidableEq Tag] [s : ComputableSample Tag]
-    (H : FixedHash Msg Digest) (A : AdvComp Op (singleSpec Msg Tag) (Msg × Tag)) :
+    (H : FixedHash Msg Digest) (A : AdversaryComp Op (singleSpec Msg Tag) (Msg × Tag)) :
     Dist.probBool (idealHashMacDist (evalOp := evalOp) H A) ≤
-    advWin evalOp ((hashMac_cr_red (Op := Op) H).applyToAdv A) (CollisionResistanceGame H) +
+    winProbability evalOp ((hashMac_cr_red (Op := Op) H).applyToAdversary A) (CollisionResistanceGame H) +
     (1 : Rat) / (s.card : Rat) := by
   let dJoint : Dist ((Msg × Tag) × (RFTable Digest Tag × List Msg)) :=
-    (AdvComp.runWithState evalOp A ((hashMac_cr_red (Op := Op) H).red.apply evalOp emptyOracleImpl)).map
+    (AdversaryComp.runWithState evalOp A ((hashMac_cr_red (Op := Op) H).red.apply evalOp emptyOracleImpl)).map
       (fun p => (p.1, p.2.1))
-  have hSame : (AdvComp.runWithState evalOp A
+  have hSame : (AdversaryComp.runWithState evalOp A
         ((hashMac_prf_red (Op := Op) H).red.apply evalOp (PRF.randomFunctionOracle Digest Tag))).map
         (fun p => (p.1, (p.2.2, p.2.1))) = dJoint := by
-    have hcore : ∀ (c : AdvComp Op (singleSpec Msg Tag) (Msg × Tag))
+    have hcore : ∀ (c : AdversaryComp Op (singleSpec Msg Tag) (Msg × Tag))
         (tbl : RFTable Digest Tag) (qs : List Msg),
-        (OracleReduction.evalAdvState evalOp
+        (OracleReduction.evalAdversaryState evalOp
           ((hashMac_prf_red (Op := Op) H).red.apply evalOp (PRF.randomFunctionOracle Digest Tag)).queries
           c (qs, tbl)).map (fun p => (p.1, (p.2.2, p.2.1))) =
-        (OracleReduction.evalAdvState evalOp
+        (OracleReduction.evalAdversaryState evalOp
           ((hashMac_cr_red (Op := Op) H).red.apply evalOp emptyOracleImpl).queries
           c ((tbl, qs), ())).map (fun p => (p.1, p.2.1)) := by
       intro c
@@ -245,63 +245,63 @@ private theorem hashMac_ideal_bound {Msg Digest Tag : Type}
         intro tbl qs
         cases i with
         | oracle m =>
-          simp only [OracleReduction.evalAdvState, OracleReduction.apply, hashMac_prf_red,
-            hashMac_cr_red, evalRed_bind, evalRed_getRed, evalRed_setRed, evalRed_queryRed,
+          simp only [OracleReduction.evalAdversaryState, OracleReduction.apply, hashMac_prf_red,
+            hashMac_cr_red, evalReduction_bind, evalReduction_get, evalReduction_set, evalReduction_query,
             PRF.randomFunctionOracle, Dist.pure_bind]
           cases hlk : RFTable.lookup tbl (H.eval m) with
           | some t =>
-            simp only [evalRed_bind, evalRed_setRed, evalRed_pure, Dist.pure_bind, Dist.map_pure]
+            simp only [evalReduction_bind, evalReduction_set, evalReduction_pure, Dist.pure_bind, Dist.map_pure]
             exact ih t tbl (m :: qs)
           | none =>
-            simp only [evalRed_bind, evalRed_sampleRed, evalRed_setRed, evalRed_pure,
+            simp only [evalReduction_bind, evalReduction_sample, evalReduction_set, evalReduction_pure,
               Dist.pure_bind, Dist.map_map, Dist.bind_map, Dist.map_bind, Dist.bind_assoc]
             apply congrArg (Dist.bind (ComputableSample.uniformDist Tag))
             funext t
             exact ih t ((H.eval m, t) :: tbl) (m :: qs)
         | rand rd =>
-          simp only [OracleReduction.evalAdvState, Dist.map_bind]
+          simp only [OracleReduction.evalAdversaryState, Dist.map_bind]
           apply congrArg (Dist.bind (RandSpec.toDist rd))
           funext x; exact ih x tbl qs
         | op p => exact ih (evalOp p) tbl qs
     dsimp only [dJoint]
-    simp only [AdvComp.runWithState, ← OracleReduction.evalAdvState_eq_simulate]
+    simp only [AdversaryComp.runWithState, ← OracleReduction.evalAdversaryState_eq_simulate]
     dsimp only [OracleReduction.apply, hashMac_prf_red, hashMac_cr_red,
       PRF.randomFunctionOracle, emptyOracleImpl]
-    simp only [evalAdvState_pure, Dist.pure_bind]
+    simp only [evalAdversaryState_pure, Dist.pure_bind]
     exact hcore A [] []
   -- Step B: Prove `TableMatchesLog H tbl qs` holds on the entire support of `dJoint`!
-  have hInv : ∀ (c : AdvComp Op (singleSpec Msg Tag) (Msg × Tag))
+  have hInv : ∀ (c : AdversaryComp Op (singleSpec Msg Tag) (Msg × Tag))
       (tbl : RFTable Digest Tag) (qs : List Msg),
       TableMatchesLog H tbl qs →
       ∀ (f g : ((Msg × Tag) × (RFTable Digest Tag × List Msg)) → Rat),
         (∀ p, TableMatchesLog H p.2.1 p.2.2 → f p ≤ g p) →
-        ((OracleReduction.evalAdvState evalOp
+        ((OracleReduction.evalAdversaryState evalOp
           ((hashMac_cr_red (Op := Op) H).red.apply evalOp emptyOracleImpl).queries
           c ((tbl, qs), ())).map (fun p => (p.1, p.2.1))).expect f ≤
-        ((OracleReduction.evalAdvState evalOp
+        ((OracleReduction.evalAdversaryState evalOp
           ((hashMac_cr_red (Op := Op) H).red.apply evalOp emptyOracleImpl).queries
           c ((tbl, qs), ())).map (fun p => (p.1, p.2.1))).expect g := by
     intro c
     induction c with
     | pure out =>
       intro tbl qs htbl f g hfg
-      simp only [OracleReduction.evalAdvState, Dist.map_pure, Dist.expect_pure]
+      simp only [OracleReduction.evalAdversaryState, Dist.map_pure, Dist.expect_pure]
       exact hfg (out, (tbl, qs)) htbl
     | call i cont ih =>
       intro tbl qs htbl f g hfg
       cases i with
       | oracle m =>
-        simp only [OracleReduction.evalAdvState, OracleReduction.apply, hashMac_cr_red,
-          evalRed_bind, evalRed_getRed, Dist.pure_bind]
+        simp only [OracleReduction.evalAdversaryState, OracleReduction.apply, hashMac_cr_red,
+          evalReduction_bind, evalReduction_get, Dist.pure_bind]
         cases hlk : RFTable.lookup tbl (H.eval m) with
         | some t =>
-          simp only [evalRed_bind, evalRed_setRed, evalRed_pure, Dist.pure_bind]
+          simp only [evalReduction_bind, evalReduction_set, evalReduction_pure, Dist.pure_bind]
           have htbl' : TableMatchesLog H tbl (m :: qs) := fun d hd => by
             rcases htbl d hd with ⟨m', hm', heq⟩
             exact ⟨m', by simp [hm'], heq⟩
           exact ih t tbl (m :: qs) htbl' f g hfg
         | none =>
-          simp only [evalRed_bind, evalRed_sampleRed, evalRed_setRed, evalRed_pure,
+          simp only [evalReduction_bind, evalReduction_sample, evalReduction_set, evalReduction_pure,
             Dist.pure_bind, Dist.bind_map, Dist.map_bind, Dist.expect_bind]
           apply Dist.expect_mono
           intro t
@@ -314,11 +314,11 @@ private theorem hashMac_ideal_bound {Msg Digest Tag : Type}
               exact ⟨m', by simp [hm'], heq⟩
           exact ih t ((H.eval m, t) :: tbl) (m :: qs) htbl' f g hfg
       | rand rd =>
-        simp only [OracleReduction.evalAdvState, Dist.map_bind, Dist.expect_bind]
+        simp only [OracleReduction.evalAdversaryState, Dist.map_bind, Dist.expect_bind]
         apply Dist.expect_mono
         intro x; exact ih x tbl qs htbl f g hfg
       | op p => exact ih (evalOp p) tbl qs htbl f g hfg
-  -- Step C: Rewrite LHS (`probBool idealHashMacDist`) and RHS (`advWin CR + 1/|Tag|`) as
+  -- Step C: Rewrite LHS (`probBool idealHashMacDist`) and RHS (`winProbability CR + 1/|Tag|`) as
   -- expectations over `dJoint`!
   let fIdeal : ((Msg × Tag) × (RFTable Digest Tag × List Msg)) → Rat := fun ⟨⟨mStar, tStar⟩, ⟨tbl, qs⟩⟩ =>
     if mStar ∈ qs then 0
@@ -330,7 +330,7 @@ private theorem hashMac_ideal_bound {Msg Digest Tag : Type}
     | some _ => 1
     | none   => 0
   have hLHS : Dist.probBool (idealHashMacDist (evalOp := evalOp) H A) = dJoint.expect fIdeal := by
-    unfold idealHashMacDist AdvComp.run
+    unfold idealHashMacDist AdversaryComp.run
     rw [runWithState_winRed, Dist.map_bind, Dist.probBool_bind, ← hSame]
     dsimp only [OracleReduction.apply, hashMac_prf_red, PRF.randomFunctionOracle]
     rw [Dist.expect_map]
@@ -338,9 +338,9 @@ private theorem hashMac_ideal_bound {Msg Digest Tag : Type}
     funext ⟨⟨mStar, tStar⟩, ⟨qs, tbl⟩⟩
     dsimp only [hashMac_prf_red, fIdeal]
     by_cases hmem : mStar ∈ qs
-    · simp only [hmem, ↓reduceIte, evalAdvState_pure, Dist.map_pure, Dist.probBool_pure]; rfl
-    · simp only [hmem, ↓reduceIte, OracleReduction.evalAdvState_bind, evalAdvState_queryAdv,
-        evalAdvState_pure]
+    · simp only [hmem, ↓reduceIte, evalAdversaryState_pure, Dist.map_pure, Dist.probBool_pure]; rfl
+    · simp only [hmem, ↓reduceIte, OracleReduction.evalAdversaryState_bind, evalAdversaryState_query,
+        evalAdversaryState_pure]
       cases hlk : RFTable.lookup tbl (H.eval mStar) with
       | some t' =>
         simp only [Dist.pure_bind, Dist.map_pure, Dist.probBool, Dist.expect_pure]
@@ -350,9 +350,9 @@ private theorem hashMac_ideal_bound {Msg Digest Tag : Type}
             Dist.pure (decide (t' = tStar))) =
             (ComputableSample.uniformDist Tag).map fun t' => decide (t' = tStar) := rfl
         rw [hm, uniformDist_hit_eq tStar]
-  have hRHS : advWin evalOp ((hashMac_cr_red (Op := Op) H).applyToAdv A) (CollisionResistanceGame H) =
+  have hRHS : winProbability evalOp ((hashMac_cr_red (Op := Op) H).applyToAdversary A) (CollisionResistanceGame H) =
       dJoint.expect fCR := by
-    unfold advWin CollisionResistanceGame Dist.probEvent
+    unfold winProbability CollisionResistanceGame Dist.probEvent
     rw [runWithState_winRed, Dist.expect_bind]
     dsimp only [dJoint]
     rw [Dist.expect_map]
@@ -362,14 +362,14 @@ private theorem hashMac_ideal_bound {Msg Digest Tag : Type}
     cases hfc : findCollision H mStar qs with
     | some m =>
       have ⟨_, hne, heq⟩ := (findCollision_spec H mStar qs).1 m hfc
-      simp [evalAdvState_pure, Dist.expect_pure, hne, heq]
+      simp [evalAdversaryState_pure, Dist.expect_pure, hne, heq]
     | none =>
-      simp [evalAdvState_pure, Dist.expect_pure]
+      simp [evalAdversaryState_pure, Dist.expect_pure]
   rw [hLHS, hRHS, ← Dist.expect_const dJoint ((1 : Rat) / (s.card : Rat)), ← Dist.expect_add]
   dsimp only [dJoint]
-  simp only [AdvComp.runWithState, ← OracleReduction.evalAdvState_eq_simulate]
+  simp only [AdversaryComp.runWithState, ← OracleReduction.evalAdversaryState_eq_simulate]
   dsimp only [OracleReduction.apply, hashMac_cr_red, emptyOracleImpl]
-  simp only [evalAdvState_pure, Dist.pure_bind]
+  simp only [evalAdversaryState_pure, Dist.pure_bind]
   refine hInv A [] [] (fun d hd => by simp [RFTable.lookup] at hd) fIdeal
     (fun p => fCR p + (1 : Rat) / (s.card : Rat)) ?_
   intro ⟨⟨mStar, tStar⟩, ⟨tbl, qs⟩⟩ htbl
@@ -399,9 +399,9 @@ private theorem hashMac_ideal_bound {Msg Digest Tag : Type}
 /-- **Bernstein–Lange B.7 Master Theorem (`hashThenPrfMac_eufcma_security`)**:
 For ANY fixed unkeyed hash function `H : FixedHash Msg Digest`, ANY PRF `F : PRF Key Digest Tag`,
 and ANY EUF-CMA forger `A`:
-`advWin A (EUFCMAGame (hashThenPrfMac F H))`
-`≤ advUnsigned (hashMac_prf_red H |>.applyToAdv A) F.realOracle (PRF.randomFunctionOracle Digest Tag)`
-`+ advWin (hashMac_cr_red H |>.applyToAdv A) (CollisionResistanceGame H)`
+`winProbability A (EUFCMAGame (hashThenPrfMac F H))`
+`≤ unsignedAdvantage (hashMac_prf_red H |>.applyToAdversary A) F.realOracle (PRF.randomFunctionOracle Digest Tag)`
+`+ winProbability (hashMac_cr_red H |>.applyToAdversary A) (CollisionResistanceGame H)`
 `+ 1 / |Tag|`!
 
 Every term on the right-hand side is witnessed by an explicit 0-`Classical.choice` attack program! -/
@@ -409,22 +409,22 @@ theorem hashThenPrfMac_eufcma_security {Key Msg Digest Tag : Type}
     [DecidableEq Msg] [DecidableEq Digest] [DecidableEq Tag]
     [ComputableSample Key] [s : ComputableSample Tag]
     (F : PRF Key Digest Tag) (H : FixedHash Msg Digest)
-    (A : AdvComp Op (singleSpec Msg Tag) (Msg × Tag)) :
-    advWin evalOp A (EUFCMAGame (hashThenPrfMac F H)) ≤
-    advUnsigned evalOp ((hashMac_prf_red (Op := Op) H).applyToAdv A)
+    (A : AdversaryComp Op (singleSpec Msg Tag) (Msg × Tag)) :
+    winProbability evalOp A (EUFCMAGame (hashThenPrfMac F H)) ≤
+    unsignedAdvantage evalOp ((hashMac_prf_red (Op := Op) H).applyToAdversary A)
       F.realOracle (PRF.randomFunctionOracle Digest Tag) +
-    advWin evalOp ((hashMac_cr_red (Op := Op) H).applyToAdv A) (CollisionResistanceGame H) +
+    winProbability evalOp ((hashMac_cr_red (Op := Op) H).applyToAdversary A) (CollisionResistanceGame H) +
     (1 : Rat) / (s.card : Rat) := by
   have hReal := hashMac_prf_real_eq (evalOp := evalOp) F H A
   have hIdeal := hashMac_ideal_bound (evalOp := evalOp) H A
-  have hDiff : Dist.probBool (AdvComp.run evalOp ((hashMac_prf_red (Op := Op) H).applyToAdv A) F.realOracle) -
+  have hDiff : Dist.probBool (AdversaryComp.run evalOp ((hashMac_prf_red (Op := Op) H).applyToAdversary A) F.realOracle) -
       Dist.probBool (idealHashMacDist (evalOp := evalOp) H A) ≤
-      advUnsigned evalOp ((hashMac_prf_red (Op := Op) H).applyToAdv A)
+      unsignedAdvantage evalOp ((hashMac_prf_red (Op := Op) H).applyToAdversary A)
         F.realOracle (PRF.randomFunctionOracle Digest Tag) :=
     rat_le_abs _
   grind
 
-/-- Helper: `advWin` of `A` in the collision-extraction game equals `advWin (hashMac_cr_red A) (CR H)`. -/
+/-- Helper: `winProbability` of `A` in the collision-extraction game equals `winProbability (hashMac_cr_red A) (CR H)`. -/
 private def idealCollisionWinGame {Msg Digest Tag : Type}
     [DecidableEq Msg] [DecidableEq Digest] [ComputableSample Tag]
     (H : FixedHash Msg Digest) : WinGame (singleSpec Msg Tag) (Msg × Tag) where
@@ -436,10 +436,10 @@ private def idealCollisionWinGame {Msg Digest Tag : Type}
 
 private theorem idealCollisionWinGame_eq {Msg Digest Tag : Type}
     [DecidableEq Msg] [DecidableEq Digest] [ComputableSample Tag]
-    (H : FixedHash Msg Digest) (A : AdvComp Op (singleSpec Msg Tag) (Msg × Tag)) :
-    advWin evalOp A (idealCollisionWinGame (evalOp := evalOp) H) =
-    advWin evalOp ((hashMac_cr_red (Op := Op) H).applyToAdv A) (CollisionResistanceGame H) := by
-  unfold advWin idealCollisionWinGame CollisionResistanceGame Dist.probEvent
+    (H : FixedHash Msg Digest) (A : AdversaryComp Op (singleSpec Msg Tag) (Msg × Tag)) :
+    winProbability evalOp A (idealCollisionWinGame (evalOp := evalOp) H) =
+    winProbability evalOp ((hashMac_cr_red (Op := Op) H).applyToAdversary A) (CollisionResistanceGame H) := by
+  unfold winProbability idealCollisionWinGame CollisionResistanceGame Dist.probEvent
   rw [runWithState_winRed]
   dsimp only [OracleReduction.apply, hashMac_cr_red, emptyOracleImpl]
   rw [Dist.expect_bind]
@@ -448,15 +448,15 @@ private theorem idealCollisionWinGame_eq {Msg Digest Tag : Type}
   have haux : ∀ (opt : Option Msg),
       opt = findCollision H out.1 st.2 →
       (if (match opt with | some _ => true | none => false) = true then (1 : Rat) else 0) =
-      (OracleReduction.evalAdvState evalOp emptyOracleImpl.queries
+      (OracleReduction.evalAdversaryState evalOp emptyOracleImpl.queries
         (match opt with | some m => Comp.pure (m, out.1) | none => Comp.pure (out.1, out.1)) (u : emptyOracleImpl.stateType)).expect
         (fun a => if decide (a.1.1 ≠ a.1.2 ∧ H.eval a.1.1 = H.eval a.1.2) = true then (1 : Rat) else 0) := by
     intro opt hopt
     cases opt with
-    | none => simp [OracleReduction.evalAdvState, Dist.expect_pure]
+    | none => simp [OracleReduction.evalAdversaryState, Dist.expect_pure]
     | some m =>
       have ⟨_, hne, heq⟩ := (findCollision_spec H out.1 st.2).1 m hopt.symm
-      simp [OracleReduction.evalAdvState, Dist.expect_pure, hne, heq]
+      simp [OracleReduction.evalAdversaryState, Dist.expect_pure, hne, heq]
   exact haux _ rfl
 
 /-- Ideal `RF ∘ H` winning game: pre-samples an independent uniform tag `tFresh ← Tag` used
@@ -483,13 +483,13 @@ private def idealHashMacWinGame {Msg Digest Tag : Type}
 
 private theorem idealHashMacWinGame_eq {Msg Digest Tag : Type}
     [DecidableEq Msg] [DecidableEq Digest] [DecidableEq Tag] [s : ComputableSample Tag]
-    (H : FixedHash Msg Digest) (A : AdvComp Op (singleSpec Msg Tag) (Msg × Tag)) :
-    advWin evalOp A (idealHashMacWinGame H) =
+    (H : FixedHash Msg Digest) (A : AdversaryComp Op (singleSpec Msg Tag) (Msg × Tag)) :
+    winProbability evalOp A (idealHashMacWinGame H) =
     Dist.probBool (idealHashMacDist (evalOp := evalOp) H A) := by
-  have hfactor : ∀ (c : AdvComp Op (singleSpec Msg Tag) (Msg × Tag))
+  have hfactor : ∀ (c : AdversaryComp Op (singleSpec Msg Tag) (Msg × Tag))
       (tbl : RFTable Digest Tag) (qs : List Msg) (tFresh : Tag),
-      OracleReduction.evalAdvState evalOp (idealHashMacWinGame H).impl.queries c ((tbl, qs), tFresh) =
-      (OracleReduction.evalAdvState evalOp
+      OracleReduction.evalAdversaryState evalOp (idealHashMacWinGame H).impl.queries c ((tbl, qs), tFresh) =
+      (OracleReduction.evalAdversaryState evalOp
         ((hashMac_prf_red (Op := Op) H).red.apply evalOp (PRF.randomFunctionOracle Digest Tag)).queries
         c (qs, tbl)).map (fun p => (p.1, ((p.2.2, p.2.1), tFresh))) := by
     intro c
@@ -499,8 +499,8 @@ private theorem idealHashMacWinGame_eq {Msg Digest Tag : Type}
       intro tbl qs tFresh
       cases i with
       | oracle m =>
-        simp only [OracleReduction.evalAdvState, idealHashMacWinGame, OracleReduction.apply,
-          hashMac_prf_red, evalRed_bind, evalRed_getRed, evalRed_setRed, evalRed_queryRed,
+        simp only [OracleReduction.evalAdversaryState, idealHashMacWinGame, OracleReduction.apply,
+          hashMac_prf_red, evalReduction_bind, evalReduction_get, evalReduction_set, evalReduction_query,
           PRF.randomFunctionOracle, Dist.pure_bind]
         cases hlk : RFTable.lookup tbl (H.eval m) with
         | some t =>
@@ -512,34 +512,34 @@ private theorem idealHashMacWinGame_eq {Msg Digest Tag : Type}
           funext t
           exact ih t ((H.eval m, t) :: tbl) (m :: qs) tFresh
       | rand rd =>
-        simp only [OracleReduction.evalAdvState, Dist.map_bind]
+        simp only [OracleReduction.evalAdversaryState, Dist.map_bind]
         apply congrArg (Dist.bind (RandSpec.toDist rd))
         funext x; exact ih x tbl qs tFresh
       | op p => exact ih (evalOp p) tbl qs tFresh
-  unfold advWin idealHashMacDist AdvComp.run Dist.probEvent
+  unfold winProbability idealHashMacDist AdversaryComp.run Dist.probEvent
   rw [runWithState_winRed, Dist.map_bind, Dist.probBool_bind]
-  have hLHS : AdvComp.runWithState evalOp A (idealHashMacWinGame H).impl =
-      (AdvComp.runWithState evalOp A
+  have hLHS : AdversaryComp.runWithState evalOp A (idealHashMacWinGame H).impl =
+      (AdversaryComp.runWithState evalOp A
         ((hashMac_prf_red (Op := Op) H).red.apply evalOp (PRF.randomFunctionOracle Digest Tag))).bind
         (fun p => (ComputableSample.uniformDist Tag).map (fun tFresh => (p.1, ((p.2.2, p.2.1), tFresh)))) := by
-    have h1 : (fun tFresh : Tag => OracleReduction.evalAdvState evalOp
+    have h1 : (fun tFresh : Tag => OracleReduction.evalAdversaryState evalOp
           (idealHashMacWinGame H).impl.queries A (([], []), tFresh)) =
-        (fun tFresh => (AdvComp.runWithState evalOp A
+        (fun tFresh => (AdversaryComp.runWithState evalOp A
           ((hashMac_prf_red (Op := Op) H).red.apply evalOp (PRF.randomFunctionOracle Digest Tag))).map
           (fun p => (p.1, ((p.2.2, p.2.1), tFresh)))) := by
       funext tFresh
-      simp only [AdvComp.runWithState, ← OracleReduction.evalAdvState_eq_simulate]
+      simp only [AdversaryComp.runWithState, ← OracleReduction.evalAdversaryState_eq_simulate]
       dsimp only [OracleReduction.apply, hashMac_prf_red, PRF.randomFunctionOracle]
-      simp only [evalAdvState_pure, Dist.pure_bind]
+      simp only [evalAdversaryState_pure, Dist.pure_bind]
       exact hfactor A [] [] tFresh
-    have hstep1 : AdvComp.runWithState evalOp A (idealHashMacWinGame H).impl =
+    have hstep1 : AdversaryComp.runWithState evalOp A (idealHashMacWinGame H).impl =
         (ComputableSample.uniformDist Tag).bind (fun tFresh =>
-          OracleReduction.evalAdvState evalOp (idealHashMacWinGame H).impl.queries A (([], []), tFresh)) := by
-      simp only [AdvComp.runWithState, ← OracleReduction.evalAdvState_eq_simulate]
+          OracleReduction.evalAdversaryState evalOp (idealHashMacWinGame H).impl.queries A (([], []), tFresh)) := by
+      simp only [AdversaryComp.runWithState, ← OracleReduction.evalAdversaryState_eq_simulate]
       exact Dist.bind_map _ _ _
     rw [hstep1, h1]
     exact dist_bind_map_comm (ComputableSample.uniformDist Tag)
-      (AdvComp.runWithState evalOp A
+      (AdversaryComp.runWithState evalOp A
         ((hashMac_prf_red (Op := Op) H).red.apply evalOp (PRF.randomFunctionOracle Digest Tag)))
       (fun tFresh p => (p.1, ((p.2.2, p.2.1), tFresh)))
   rw [hLHS]
@@ -550,9 +550,9 @@ private theorem idealHashMacWinGame_eq {Msg Digest Tag : Type}
   rw [Dist.expect_map]
   dsimp only [idealHashMacWinGame, hashMac_prf_red]
   by_cases hmem : mStar ∈ qs
-  · simp only [hmem, ↓reduceIte, evalAdvState_pure, Dist.map_pure, Dist.probBool_pure, Dist.expect_const]
-  · simp only [hmem, ↓reduceIte, OracleReduction.evalAdvState_bind, evalAdvState_queryAdv,
-      evalAdvState_pure]
+  · simp only [hmem, ↓reduceIte, evalAdversaryState_pure, Dist.map_pure, Dist.probBool_pure, Dist.expect_const]
+  · simp only [hmem, ↓reduceIte, OracleReduction.evalAdversaryState_bind, evalAdversaryState_query,
+      evalAdversaryState_pure]
     cases hlk : RFTable.lookup tbl (H.eval mStar) with
     | some t' =>
       simp only [Dist.pure_bind, Dist.map_pure, Dist.probBool, Dist.expect_pure]
@@ -577,12 +577,12 @@ def hashThenPrfMac_winProof {Key Msg Digest Tag : Type}
       .top
       (EUFCMAGame (hashThenPrfMac F H)) :=
   let coinOracle (hit : Bool) : OracleImpl (singleSpec Unit Bool) :=
-    statelessImpl (singleSpec Unit Bool) (fun _ =>
+    OracleImpl.stateless (singleSpec Unit Bool) (fun _ =>
       if hit then (Dist.uniformFin s.card s.card_pos).map (fun i => decide (i.val = 0))
       else Dist.pure false)
   let coinToDist : WinReduction Op (singleSpec Unit Bool) (singleSpec Msg Tag) Bool (Msg × Tag) :=
-    { red := statelessRed Op (singleSpec Unit Bool) (singleSpec Msg Tag) (fun _ => sampleRed Tag)
-      finalize := fun _ _ => queryAdv () }
+    { red := OracleReduction.stateless Op (singleSpec Unit Bool) (singleSpec Msg Tag) (fun _ => ReductionComp.sample Tag)
+      finalize := fun _ _ => AdversaryComp.query () }
   let hCoin : ObsClose (coinOracle true) (coinOracle false) (.ofNat 1) ((1 : Rat) / (s.card : Rat)) := by
     let C : StatisticalCoupling (coinOracle true) (coinOracle false) :=
       { good := fun _ _ => true
@@ -594,14 +594,14 @@ def hashThenPrfMac_winProof {Key Msg Digest Tag : Type}
         step := fun _ _ _ =>
           (Dist.uniformFin s.card s.card_pos).map (fun i =>
             ((decide (i.val = 0), ()), (false, ())))
-        step_fst := fun _ _ _ => by simp [coinOracle, statelessImpl, Dist.map_map]
-        step_snd := fun _ _ _ => by simp [coinOracle, statelessImpl, Dist.map_map, dist_map_const]
+        step_fst := fun _ _ _ => by simp [coinOracle, OracleImpl.stateless, Dist.map_map]
+        step_snd := fun _ _ _ => by simp [coinOracle, OracleImpl.stateless, Dist.map_map, dist_map_const]
         step_err := (1 : Rat) / (s.card : Rat)
         step_err_nonneg := by
           rw [Rat.div_def]
           exact Rat.mul_nonneg (by grind) (rat_inv_nonneg (rat_natCast_nonneg s.card))
         step_good := fun _ _ _ _ f _ hf1 hf0 => by
-          dsimp only [coinOracle, statelessImpl] at f hf1 hf0 ⊢
+          dsimp only [coinOracle, OracleImpl.stateless] at f hf1 hf0 ⊢
           rw [Dist.expect_map, Dist.expect_uniformFin]
           have hkr := sumRat_kronecker (List.finRange s.card) (List.nodup_finRange s.card)
             ⟨0, s.card_pos⟩ (List.mem_finRange _)
@@ -623,52 +623,52 @@ def hashThenPrfMac_winProof {Key Msg Digest Tag : Type}
     have hsimp : (0 : Rat) + (1 : Nat) * ((1 : Rat) / (s.card : Rat)) = (1 : Rat) / (s.card : Rat) := by grind
     rw [hsimp] at h
     exact h
-  let hCoinQ : ∀ (A : AdvComp Op (singleSpec Msg Tag) (Msg × Tag)),
-      AdvQueryLe (.ofNat 1) (coinToDist.applyToAdv A) := by
+  let hCoinQ : ∀ (A : AdversaryComp Op (singleSpec Msg Tag) (Msg × Tag)),
+      AdversaryQueryLe (.ofNat 1) (coinToDist.applyToAdversary A) := by
     intro A
-    unfold WinReduction.applyToAdv OracleReduction.applyToAdvWithState coinToDist
-    have h0 : ∀ {α : Type} (c : AdvComp Op (singleSpec Msg Tag) α),
-        AdvQueryLe (.ofNat 0) (OracleReduction.lowerState
-          ((statelessRed Op (singleSpec Unit Bool) (singleSpec Msg Tag) (fun _ => sampleRed Tag)).liftAdv c) ()) := by
+    unfold WinReduction.applyToAdversary OracleReduction.applyToAdversaryWithState coinToDist
+    have h0 : ∀ {α : Type} (c : AdversaryComp Op (singleSpec Msg Tag) α),
+        AdversaryQueryLe (.ofNat 0) (OracleReduction.lowerState
+          ((OracleReduction.stateless Op (singleSpec Unit Bool) (singleSpec Msg Tag) (fun _ => ReductionComp.sample Tag)).liftAdversary c) ()) := by
       intro α c
       induction c with
       | pure a => exact Comp.QueryLe.pure _
       | call i k ih =>
         cases i with
         | oracle m =>
-          dsimp only [OracleReduction.liftAdv, statelessRed, sampleRed]
+          dsimp only [OracleReduction.liftAdversary, OracleReduction.stateless, ReductionComp.sample]
           rw [OracleReduction.lowerState_bind]
           refine Comp.QueryLe.bind (q₁ := 0) (q₂ := 0) ?_ (fun p => ih p.1)
-          exact Comp.QueryLe.callFree (AdvI.rand _) _ rfl (fun _ => Comp.QueryLe.pure _)
+          exact Comp.QueryLe.callFree (AdversaryEffect.rand _) _ rfl (fun _ => Comp.QueryLe.pure _)
         | rand rd =>
-          exact Comp.QueryLe.callFree (AdvI.rand rd) _ rfl (fun x => ih x)
+          exact Comp.QueryLe.callFree (AdversaryEffect.rand rd) _ rfl (fun x => ih x)
         | op p =>
-          exact Comp.QueryLe.callFree (AdvI.op p) _ rfl (fun y => ih y)
-    change AdvQueryLe (0 + 1) _
+          exact Comp.QueryLe.callFree (AdversaryEffect.op p) _ rfl (fun y => ih y)
+    change AdversaryQueryLe (0 + 1) _
     refine Comp.QueryLe.bind (q₁ := 0) (q₂ := 1) (h0 A) (fun _ => ?_)
-    change AdvQueryLe (0 + 1) _
-    exact Comp.QueryLe.callCount (AdvI.oracle ()) _ rfl (fun _ => Comp.QueryLe.pure _)
-  let hCoinVal : ∀ (A : AdvComp Op (singleSpec Msg Tag) (Msg × Tag)),
-      advUnsigned evalOp (coinToDist.applyToAdv A) (coinOracle true) (coinOracle false) =
+    change AdversaryQueryLe (0 + 1) _
+    exact Comp.QueryLe.callCount (AdversaryEffect.oracle ()) _ rfl (fun _ => Comp.QueryLe.pure _)
+  let hCoinVal : ∀ (A : AdversaryComp Op (singleSpec Msg Tag) (Msg × Tag)),
+      unsignedAdvantage evalOp (coinToDist.applyToAdversary A) (coinOracle true) (coinOracle false) =
       (1 : Rat) / (s.card : Rat) := by
     intro A
-    have hrun : ∀ hit, AdvComp.run evalOp (coinToDist.applyToAdv A) (coinOracle hit) =
+    have hrun : ∀ hit, AdversaryComp.run evalOp (coinToDist.applyToAdversary A) (coinOracle hit) =
         if hit then (Dist.uniformFin s.card s.card_pos).map (fun i => decide (i.val = 0))
         else Dist.pure false := by
       intro hit
-      unfold AdvComp.run
+      unfold AdversaryComp.run
       rw [runWithState_winRed, Dist.map_bind]
       have hstep : (fun p : (Msg × Tag) × (coinToDist.red.stateType × (coinOracle hit).stateType) =>
-            (OracleReduction.evalAdvState evalOp (coinOracle hit).queries (coinToDist.finalize p.1 p.2.1) p.2.2).map Prod.fst) =
+            (OracleReduction.evalAdversaryState evalOp (coinOracle hit).queries (coinToDist.finalize p.1 p.2.1) p.2.2).map Prod.fst) =
           (fun _ => if hit then (Dist.uniformFin s.card s.card_pos).map (fun i => decide (i.val = 0))
             else Dist.pure false) := by
         funext p
         dsimp only [coinToDist]
-        simp only [evalAdvState_queryAdv, coinOracle, statelessImpl, Dist.map_map]
+        simp only [evalAdversaryState_query, coinOracle, OracleImpl.stateless, Dist.map_map]
         cases hit <;> simp
       dsimp only [OracleReduction.apply]
       rw [hstep, Dist.bind_const]
-    unfold advUnsigned advSigned
+    unfold unsignedAdvantage signedAdvantage
     rw [hrun true, hrun false]
     simp only [↓reduceIte, Bool.false_eq_true]
     have hprobT : Dist.probBool ((Dist.uniformFin s.card s.card_pos).map (fun i => decide (i.val = 0))) =
@@ -694,7 +694,7 @@ def hashThenPrfMac_winProof {Key Msg Digest Tag : Type}
     (idealHashMacWinGame H)
     F.realOracle (PRF.randomFunctionOracle Digest Tag)
     (hashMac_prf_red H)
-    (fun A _ => Comp.QueryLe.top AdvI.isOracle _)
+    (fun A _ => Comp.QueryLe.top AdversaryEffect.isOracle _)
     (fun A _ => by
       rw [← hashMac_prf_real_eq (evalOp := evalOp) F H A, idealHashMacWinGame_eq (evalOp := evalOp) H A]
       exact rat_le_abs _)
@@ -715,7 +715,7 @@ def hashThenPrfMac_winProof {Key Msg Digest Tag : Type}
         hCoin)
       (WinProof.winReduction (hashMac_cr_red H) .top .top
         (CollisionResistanceGame H) (idealCollisionWinGame (evalOp := evalOp) H)
-        (fun A _ => Comp.QueryLe.top AdvI.isOracle _)
+        (fun A _ => Comp.QueryLe.top AdversaryEffect.isOracle _)
         (fun A _ => by rw [idealCollisionWinGame_eq]; exact Rat.le_refl)
         (WinProof.winAssumption () .top)))
 

@@ -66,6 +66,6 @@ Two complementary mechanisms enforce this invariant:
    runs `#audit_constructive` directly in its defining module.
 2. *Whole-library auditor (`lake env lean Audit.lean`)*: walks every non-internal constant in
    `ConstructiveCrypto.*`, asserting zero `sorryAx` / `Lean.ofReduceBool` / `Lean.trustCompiler`
-   globally and zero `Classical.choice` across all `Comp.*`, `AdvComp.exec`, syntactic
-   `OracleReduction.*`, `OrientedReduction.*`, `WinReduction.*`, `RedFamily.*`, `WinRedFamily.*`,
+   globally and zero `Classical.choice` across all `Comp.*`, `AdversaryComp.exec`, syntactic
+   `OracleReduction.*`, `OrientedReduction.*`, `WinReduction.*`, `ReductionFamily.*`, `WinReductionFamily.*`,
    and `*_red` definitions.

@@ -18,7 +18,7 @@ Hopscotch proves computational soundness for syntactic game-hopping proofs (`Ind
 | **Security notions** | 2-oracle indistinguishability (`IndGame`) only | Unified **`IndGame` + `WinGame`** (search, forgery, fixed-function collision resistance) |
 | **Hop types** | Exact `ObsEq` and `ObsEqBounded` (distance $0$) | Exact `ObsEq` + query-bounded `ObsEqBounded` + **statistical `ObsClose δ`** + **Identical-Until-Bad `untilBad`** |
 | **Cost & B.4 constructivity** | Query depth (`FreeM.depth ≤ q_b`) only | **B.6 modular split**: cost-independent probability theorem + pluggable `ResourceAlgebra` (queries, randomness, RAM, NAND, AT) + **B.4 printer lifting** |
-| **Non-constant hybrids (GGM)** | Flattens into runtime `List` (`List.flatten`) | Structured computable **`RedFamily`** tree with $O(1)$ / $O(\text{proof-depth})$ uniform index selection |
+| **Non-constant hybrids (GGM)** | Flattens into runtime `List` (`List.flatten`) | Structured computable **`ReductionFamily`** tree with $O(1)$ / $O(\text{proof-depth})$ uniform index selection |
 | **Composing query-bounded proofs** | `reduction` rule requires `none` (unbounded) inner proof | Query-aware `reduction` rule with explicit `QueryMap`, enabling automatic end-to-end proof composition |
 
 ### 1.2 How Lean 4 Dependent Types Resolve Bernstein–Lange B.4 & B.7
@@ -27,7 +27,7 @@ Hopscotch proves computational soundness for syntactic game-hopping proofs (`Ind
 - **Solving B.7 Attempt 6's three objections:**
   1. *Statement bloat:* A theorem is factored cleanly in **B.6 style** into an explicit named computable `ReductionBundle` and separate `AdvantageBound` / `CostBound` theorems.
   2. *Tedious composition:* A computable `substAssumption` combinator automatically composes reduction bundles, multiplying weights and summing statistical errors.
-  3. *Non-constant / data-dependent hybrids (e.g., BCK cascade, GGM):* A single computable `RedFamily` parameterized by `κ : ℕ` or `q : ℕ` samples the hybrid index uniformly at runtime via `uniformFin`.
+  3. *Non-constant / data-dependent hybrids (e.g., BCK cascade, GGM):* A single computable `ReductionFamily` parameterized by `κ : ℕ` or `q : ℕ` samples the hybrid index uniformly at runtime via `uniformFin`.
 - **Supporting B.4 constructivity natively:** Because our probability theorem holds pointwise for every adversary $A$, wrapping any randomized "printer" algorithm $B$ (of size at most $s_B$ and cost at most $c_B$) that outputs an attack $A$ into `liftPrinter R_i B` automatically lifts the advantage bound over $B$'s randomness by linearity of expectation.
 
 ---
@@ -83,11 +83,11 @@ flowchart TD
         Ops["OpSpec (typed primitive ops)"]
         Prog["Comp Op O α (computable FreeM)"]
         Red["OracleReduction / OrientedReduction / WinReduction"]
-        Fam["RedFamily & ReductionBundle"]
+        Fam["ReductionFamily & ReductionBundle"]
     end
 
     subgraph L2["Layer 2: Denotational Semantics (noncomputable, Prop-only proofs)"]
-        PMF["RState S = StateT S PMF"]
+        PMF["RandState S = StateT S PMF"]
         Game["Game: IndGame | WinGame"]
         Obs["ObsEq / ObsEqBounded / ObsClose δ / UntilBad"]
         Abs["State Abstraction (det, rand, bounded, upto-bad)"]
@@ -163,27 +163,27 @@ inductive Comp {I : Type} (O : OracleSpec I) (α : Type) : Type where
   | call (q : I) (k : O q → Comp O α) : Comp O α
 
 /-- Effects available to an adversary (or reduction initializer): oracle + randomness + typed ops. -/
-inductive AdvI (OpI O_I : Type) : Type where
+inductive AdversaryEffect (OpI O_I : Type) : Type where
   | oracle (q : O_I)
   | rand   (r : RandOp)
   | op     (p : OpI)
 
-def AdvSpec {OpI O_I : Type} (Op : OracleSpec OpI) (O : OracleSpec O_I) :
-    OracleSpec (AdvI OpI O_I)
+def AdversarySpec {OpI O_I : Type} (Op : OracleSpec OpI) (O : OracleSpec O_I) :
+    OracleSpec (AdversaryEffect OpI O_I)
   | .oracle q => O q
   | .rand r   => RandSpec r
   | .op p     => Op p
 
 /-- Effects available to a stateful reduction query handler. -/
-inductive RedI (OpI O_I S : Type) : Type where
+inductive ReductionEffect (OpI O_I S : Type) : Type where
   | oracle   (q : O_I)
   | rand     (r : RandOp)
   | op       (p : OpI)
   | getState
   | setState (s : S)
 
-def RedSpec {OpI O_I : Type} (Op : OracleSpec OpI) (O : OracleSpec O_I) (S : Type) :
-    OracleSpec (RedI OpI O_I S)
+def ReductionSpec {OpI O_I : Type} (Op : OracleSpec OpI) (O : OracleSpec O_I) (S : Type) :
+    OracleSpec (ReductionEffect OpI O_I S)
   | .oracle q   => O q
   | .rand r     => RandSpec r
   | .op p       => Op p
@@ -191,7 +191,7 @@ def RedSpec {OpI O_I : Type} (Op : OracleSpec OpI) (O : OracleSpec O_I) (S : Typ
   | .setState _ => Unit
 ```
 
-Because `RandOp` does not quantify over `α : Type`, both `AdvSpec` and `RedSpec` stay in `Type 0`, avoiding universe bumps.
+Because `RandOp` does not quantify over `α : Type`, both `AdversarySpec` and `ReductionSpec` stay in `Type 0`, avoiding universe bumps.
 
 ### 4.3 Computable Reductions (Oracle, Oriented, and Winning)
 
@@ -200,8 +200,8 @@ Because `RandOp` does not quantify over `α : Type`, both `AdvSpec` and `RedSpec
 structure OracleReduction {OpI I₁ I₂ : Type}
     (Op : OracleSpec OpI) (O₁ : OracleSpec I₁) (O₂ : OracleSpec I₂) where
   stateType    : Type
-  initialState : Comp (AdvSpec Op O₁) stateType
-  queries      : (q : I₂) → Comp (RedSpec Op O₁ stateType) (O₂ q)
+  initialState : Comp (AdversarySpec Op O₁) stateType
+  queries      : (q : I₂) → Comp (ReductionSpec Op O₁ stateType) (O₂ q)
 
 /-- An oriented indistinguishability reduction: applies `red` to adversary `D`, then XORs output with `flip`. -/
 structure OrientedReduction {OpI I₁ I₂ : Type}
@@ -215,41 +215,41 @@ structure WinReduction {OpI I₁ I₂ : Type}
     (Op : OracleSpec OpI) (O₁ : OracleSpec I₁) (O₂ : OracleSpec I₂)
     (Out₁ Out₂ : Type) where
   red      : OracleReduction Op O₁ O₂
-  finalize : Out₂ → red.stateType → Comp (AdvSpec Op O₁) Out₁
+  finalize : Out₂ → red.stateType → Comp (AdversarySpec Op O₁) Out₁
 ```
 
 **Applying a reduction to an adversary** (computable):
 
-- `OrientedReduction.applyToAdv (r : OrientedReduction Op O₁ O₂) (D : Comp (AdvSpec Op O₂) Bool) : Comp (AdvSpec Op O₁) Bool` runs `r.red.initialState`, simulates `D` with `r.red.queries` threading `r.red.stateType`, and returns `if r.flip then !b else b`.
-- `WinReduction.applyToAdv (r : WinReduction Op O₁ O₂ Out₁ Out₂) (A : Comp (AdvSpec Op O₂) Out₂) : Comp (AdvSpec Op O₁) Out₁` runs `r.red.initialState`, simulates `A` to get `(out₂, st)`, and runs `r.finalize out₂ st`.
+- `OrientedReduction.applyToAdversary (r : OrientedReduction Op O₁ O₂) (D : Comp (AdversarySpec Op O₂) Bool) : Comp (AdversarySpec Op O₁) Bool` runs `r.red.initialState`, simulates `D` with `r.red.queries` threading `r.red.stateType`, and returns `if r.flip then !b else b`.
+- `WinReduction.applyToAdversary (r : WinReduction Op O₁ O₂ Out₁ Out₂) (A : Comp (AdversarySpec Op O₂) Out₂) : Comp (AdversarySpec Op O₁) Out₁` runs `r.red.initialState`, simulates `A` to get `(out₂, st)`, and runs `r.finalize out₂ st`.
 
-### 4.4 Eliminating `Classical.choice` from Hybrid Combiners (`RedFamily`)
+### 4.4 Eliminating `Classical.choice` from Hybrid Combiners (`ReductionFamily`)
 
 In Hopscotch, `reduction_combiner_list` used `Classical.choice` to handle the unreachable branch when lifting `l[i]`'s state into `(i : Fin l.length) × l[i].stateType`, and flattened hybrid sequences into a runtime `List`. We fix **both**:
 
-1. **Structured `RedFamily` tree** ($O(\text{proof-depth})$ selection instead of $O(\ell)$ list flattening):
+1. **Structured `ReductionFamily` tree** ($O(\text{proof-depth})$ selection instead of $O(\ell)$ list flattening):
 
    ```lean
    /-- Computable indexed family of oriented reductions targeting the same assumption `O₁`. -/
-   inductive RedFamily {OpI : Type} (Op : OracleSpec OpI) :
+   inductive ReductionFamily {OpI : Type} (Op : OracleSpec OpI) :
        {I₁ I₂ : Type} → OracleSpec I₁ → OracleSpec I₂ → Type 1 where
-     | empty  : RedFamily Op O₁ O₂
-     | single (r : OrientedReduction Op O₁ O₂) : RedFamily Op O₁ O₂
-     | append (f₁ f₂ : RedFamily Op O₁ O₂) : RedFamily Op O₁ O₂
-     | family (n : ℕ) (f : Fin n → RedFamily Op O₁ O₂) : RedFamily Op O₁ O₂
-     | familyUniform (n : ℕ) (w : ℕ) (f : Fin n → RedFamily Op O₁ O₂)
-         (hw : ∀ i, (f i).weight = w) : RedFamily Op O₁ O₂   -- O(1) div/mod indexing for GGM / OTS!
-     | flip   (f : RedFamily Op O₁ O₂) : RedFamily Op O₁ O₂
-     | rcomp  {I₃ : Type} {O₃ : OracleSpec I₃}
-         (outer : OracleReduction Op O₃ O₂) (inner : RedFamily Op O₁ O₃) : RedFamily Op O₁ O₂
+     | empty  : ReductionFamily Op O₁ O₂
+     | single (r : OrientedReduction Op O₁ O₂) : ReductionFamily Op O₁ O₂
+     | append (f₁ f₂ : ReductionFamily Op O₁ O₂) : ReductionFamily Op O₁ O₂
+     | family (n : ℕ) (f : Fin n → ReductionFamily Op O₁ O₂) : ReductionFamily Op O₁ O₂
+     | familyUniform (n : ℕ) (w : ℕ) (f : Fin n → ReductionFamily Op O₁ O₂)
+         (hw : ∀ i, (f i).weight = w) : ReductionFamily Op O₁ O₂   -- O(1) div/mod indexing for GGM / OTS!
+     | flip   (f : ReductionFamily Op O₁ O₂) : ReductionFamily Op O₁ O₂
+     | precompose  {I₃ : Type} {O₃ : OracleSpec I₃}
+         (outer : OracleReduction Op O₃ O₂) (inner : ReductionFamily Op O₁ O₃) : ReductionFamily Op O₁ O₂
    ```
 
-   *(An analogous `WinRedFamily` handles families of `WinReduction`s.)*
+   *(An analogous `WinReductionFamily` handles families of `WinReduction`s.)*
 
 2. **Computable `select` and fallback-free state lifting:**
-   - `RedFamily.weight : RedFamily Op O₁ O₂ → ℕ` computes the total integer weight $w$.
-   - `RedFamily.select (rf : RedFamily Op O₁ O₂) (idx : Fin rf.weight) : OrientedReduction Op O₁ O₂` selects the `idx`-th branch in $O(\text{depth})$ time (for `familyUniform`, via `idx / w` and `idx % w` in $O(1)$).
-   - `RedFamily.combine (rf : RedFamily Op O₁ O₂) (hw : 0 < rf.weight)` builds a single computable reduction:
+   - `ReductionFamily.weight : ReductionFamily Op O₁ O₂ → ℕ` computes the total integer weight $w$.
+   - `ReductionFamily.select (rf : ReductionFamily Op O₁ O₂) (idx : Fin rf.weight) : OrientedReduction Op O₁ O₂` selects the `idx`-th branch in $O(\text{depth})$ time (for `familyUniform`, via `idx / w` and `idx % w` in $O(1)$).
+   - `ReductionFamily.combine (rf : ReductionFamily Op O₁ O₂) (hw : 0 < rf.weight)` builds a single computable reduction:
      - State type: `Σ idx : Fin rf.weight, (rf.select idx).red.stateType`.
      - `initialState`: samples `idx ← uniformFin rf.weight hw`, initializes `st ← (rf.select idx).red.initialState`, returns `⟨idx, st⟩`.
      - `queries q`: reads `⟨idx, st⟩ ← getState`, then lifts `(rf.select idx).red.queries q` using **`st` itself** as the fallback value for the unreachable `idx' ≠ idx` branch — **zero `Classical.choice`, zero `Nonempty` assumption**.
@@ -263,8 +263,8 @@ For a protocol game $P$ and finite assumption suites `IndAs` (indexed by `IIdx`)
 /-- Explicit, computable collection of reductions extracted from a proof. -/
 structure ReductionBundle {OpI : Type} (Op : OracleSpec OpI)
     (P : GameSpec) (IndAs : IndAssumptions IIdx) (WinAs : WinAssumptions WIdx) where
-  indReds  : (j : IIdx) → RedFamily Op (IndAs.spec j) P.spec
-  winReds  : (ℓ : WIdx) → WinRedFamily Op (WinAs.spec ℓ) P.spec (WinAs.out ℓ) P.out
+  indReds  : (j : IIdx) → ReductionFamily Op (IndAs.spec j) P.spec
+  winReds  : (ℓ : WIdx) → WinReductionFamily Op (WinAs.spec ℓ) P.spec (WinAs.out ℓ) P.out
   statLoss : ℕ → ℚ   -- concrete non-negative rational statistical bound (or computable expression)
 ```
 
@@ -281,12 +281,12 @@ Layer 2 is allowed to be `noncomputable` (Mathlib `PMF`, `ENNReal`, `ℝ`) becau
 
 ### 5.1 Semantic Evaluation & `goodDoubleAction`
 
-- `OracleImpl O` is identical to Hopscotch: `stateType : Type`, `initialState : PMF stateType`, `queries : QueryImpl O (RState stateType)`.
+- `OracleImpl O` is identical to Hopscotch: `stateType : Type`, `initialState : PMF stateType`, `queries : QueryImpl O (RandState stateType)`.
 - Given a computable operation evaluator `evalOp : ∀ p, Op p`, `Comp.eval` interprets `RandOp.uniformFin n hn` as `PMF.uniformOfFintype (Fin n)`, `.op p` as `pure (evalOp p)`, and `.oracle q` via `impl.queries q`.
 - **Dual action commutation (`goodDoubleAction`):** For every `r : OracleReduction Op O₁ O₂`, `o : OracleImpl O₁`, and adversary `A`:
 
 $$
-\operatorname{run}(A, r \diamond o) = \operatorname{run}(r.\mathrm{applyToAdv}(A), o)
+\operatorname{run}(A, r \diamond o) = \operatorname{run}(r.\mathrm{applyToAdversary}(A), o)
 $$
 
 *(For `WinReduction`, the joint distribution over `(out, finalState)` also commutes cleanly with `finalize`.)*
@@ -342,7 +342,7 @@ We generalize Hopscotch's `ObsEq` / `ObsEqBounded` along two orthogonal axes:
    - If `ro₁` and `ro₂` admit a coupling whose output distributions agree whenever a bad event `Bad` does not occur, and whenever `Bad` occurs in `ro₁` the extractor `r_ext` causes `W.win` to hold, then:
 
 $$
-\forall D,\quad \operatorname{queryDepth}(D) \le q_b \implies \lvert \operatorname{adv}_{\pm}(D, ro_1, ro_2) \rvert \le \operatorname{adv}_{\mathrm{win}}\bigl(r_{\mathrm{ext}}.\mathrm{applyToAdv}(D), W\bigr)
+\forall D,\quad \operatorname{queryDepth}(D) \le q_b \implies \lvert \operatorname{adv}_{\pm}(D, ro_1, ro_2) \rvert \le \operatorname{adv}_{\mathrm{win}}\bigl(r_{\mathrm{ext}}.\mathrm{applyToAdversary}(D), W\bigr)
 $$
 
    - **Canonical example** (B.7's $E_k \circ H$): `ro₁` computes $f(H(m))$ with lazy random function $f$; `ro₂` computes $g(m)$ with lazy random function $g$. They are identical until the adversary queries $m_2 \neq m_1$ with $H(m_2) = H(m_1)$. The computable extractor `r_ext` maintains the table `(H(m) ↦ m)` and outputs `(m₁, m₂)` immediately upon collision—an explicit constructive reduction to fixed-function collision resistance of SHA-256.
@@ -353,7 +353,7 @@ $$
 
 ### 6.1 Query-Aware Proof Trees (`IndProof` and `WinProof`)
 
-To support compositional query-bounded reductions (fixing Hopscotch's `none`-only limitation on `reduction`), every `OracleReduction` carries a `QueryBound r q_outer q_inner : Prop` stating that for any adversary `A` with `queryDepth A ≤ q_outer`, `queryDepth (r.applyToAdv A) ≤ q_inner`.
+To support compositional query-bounded reductions (fixing Hopscotch's `none`-only limitation on `reduction`), every `OracleReduction` carries a `QueryBound r q_outer q_inner : Prop` stating that for any adversary `A` with `queryDepth A ≤ q_outer`, `queryDepth (r.applyToAdversary A) ≤ q_inner`.
 
 ```lean
 inductive IndProof {OpI IIdx WIdx : Type} (Op : OracleSpec OpI)
@@ -401,12 +401,12 @@ $$
 
 `compile : IndProof Op IndAs WinAs q_b o₁ o₂ → ReductionBundle Op ...` recursively builds:
 
-- `indReds j : RedFamily` (combining `symm` via `.flip`, `reduction r` via `.rcomp r`, `trans` via `.append`, `longSequence` via `.family` / `.familyUniform`),
-- `winReds ℓ : WinRedFamily` (combining `untilBad` extractors across `trans`, `reduction`, `longSequence`),
+- `indReds j : ReductionFamily` (combining `symm` via `.flip`, `reduction r` via `.precompose r`, `trans` via `.append`, `longSequence` via `.family` / `.familyUniform`),
+- `winReds ℓ : WinReductionFamily` (combining `untilBad` extractors across `trans`, `reduction`, `longSequence`),
 - `statLoss : ℝ` (summing all `δ` terms across `trans` and `longSequence`).
 
 **Theorem (`computationalSoundness_ind`):**
-For every proof `π : IndProof Op IndAs WinAs q_b o₁ o₂` with `B := compile π`, and for **every** adversary `D : Comp (AdvSpec Op O) Bool` with `queryDepth D ≤ q_b`:
+For every proof `π : IndProof Op IndAs WinAs q_b o₁ o₂` with `B := compile π`, and for **every** adversary `D : Comp (AdversarySpec Op O) Bool` with `queryDepth D ≤ q_b`:
 
 $$
 \lvert \operatorname{adv}_{\pm}(D, o_1, o_2) \rvert \;\le\; \sum_{j \in \operatorname{supp}(B.\mathrm{ind})} w_j \cdot \bigl\lvert \operatorname{adv}_{\pm}\bigl(R_j(D), A_j^0, A_j^1\bigr) \bigr\rvert \;+\; \sum_{\ell \in \operatorname{supp}(B.\mathrm{win})} u_\ell \cdot \operatorname{adv}_{\mathrm{win}}\bigl(E_\ell(D), W_\ell\bigr) \;+\; \delta
@@ -437,7 +437,7 @@ Every candidate attack $R_j(D)$ and $E_\ell(D)$ is an **explicit computable prog
 Given `π₁ : IndProof Op (A ⊕ B) W q₁ o₁ o₂` and a family of proofs `π₂ : (b : BIdx) → IndProof Op C W' (q₂ b) (B.left b) (B.right b)` where every reduction in `π₁` targeting `b` satisfies `QueryBound _ q₁ (q₂ b)`:
 
 - `substAssumption π₁ π₂` yields an `IndProof Op (A ⊕ C) (W ⊕ W') q₁ o₁ o₂`.
-- At the `ReductionBundle` level, weights and statistical losses compose algebraically, with composed reductions sampling pairs `(i, j)` uniformly via `RedFamily`:
+- At the `ReductionBundle` level, weights and statistical losses compose algebraically, with composed reductions sampling pairs `(i, j)` uniformly via `ReductionFamily`:
 
 $$
 w(c) = \sum_b w_1(b) \cdot w_2(b, c), \qquad \delta_{\mathrm{tot}} = \delta_1 + \sum_b w_1(b) \cdot \delta_2(b)
@@ -479,10 +479,10 @@ structure CostModel (OpI O_I R : Type) [ResourceAlgebra R] where
 For any `r : OracleReduction Op O₁ O₂` whose initialization has worst-case cost at most $c_0$ and whose per-query handler has worst-case cost at most $c_1$ (making at most $k$ inner queries per outer query), and any adversary `A` making at most $q$ queries with cost $c_A$:
 
 $$
-\operatorname{cost}\bigl(r.\mathrm{applyToAdv}(A)\bigr) \;\le\; c_0 \;\mathbin{\mathrm{seq}}\; c_A \;\mathbin{\mathrm{seq}}\; (q \cdot c_1)
+\operatorname{cost}\bigl(r.\mathrm{applyToAdversary}(A)\bigr) \;\le\; c_0 \;\mathbin{\mathrm{seq}}\; c_A \;\mathbin{\mathrm{seq}}\; (q \cdot c_1)
 $$
 
-For a `RedFamily` combiner `rf.combine`, its cost is bounded by the `join` (worst-case) over `idx : Fin rf.weight` plus one `uniformFin rf.weight` sample and $O(\text{depth}(rf))$ selection overhead.
+For a `ReductionFamily` combiner `rf.combine`, its cost is bounded by the `join` (worst-case) over `idx : Fin rf.weight` plus one `uniformFin rf.weight` sample and $O(\text{depth}(rf))$ selection overhead.
 
 ### 7.2 Bernstein–Lange B.4 Constructivity (Printer Lifting)
 
@@ -518,7 +518,7 @@ A subtle Lean 4 pitfall: even if `compile : IndProof → ReductionBundle` is com
 We solve this via **B.6-style separation**:
 
 1. The elaborator/command **`def_reduction myName ...`** (or manual B.6 style) defines:
-   - `def myName_red : ReductionBundle ...` — a **pure, Prop-free computable definition** constructed solely from `OracleReduction` / `RedFamily` terms.
+   - `def myName_red : ReductionBundle ...` — a **pure, Prop-free computable definition** constructed solely from `OracleReduction` / `ReductionFamily` terms.
    - `theorem myName_sound : compile myProof = myName_red` (by `rfl` / `simp`), immediately yielding `theorem myName_advantage : AdvantageBound P As myName_red`.
 2. **`#audit_constructive myName_red`** runs Lean's `Lean.collectAxioms` on `myName_red` and **fails with an error** if `Classical.choice` or `sorryAx` appears anywhere in its dependency closure. This mechanically certifies that the reduction program contains no hidden non-constructive choice.
 3. **Executable smoke-testing:** A `StdGen` interpreter `Comp.runIO` lets users execute `myName_red` on concrete toy adversaries at runtime.
@@ -545,9 +545,9 @@ ConstructiveCrypto/
 ├── Comp/
 │   ├── Comp.lean                 -- Computable free monad `Comp`, `OracleSpec`, `simulateQ`
 │   ├── Rand.lean                 -- `RandOp`, `RandSpec`, `ComputableSample`, `StdGen` runner
-│   ├── OracleImpl.lean           -- `RState`, `OracleImpl`, semantic `eval` to `PMF`
+│   ├── OracleImpl.lean           -- `RandState`, `OracleImpl`, semantic `eval` to `PMF`
 │   ├── Reduction.lean            -- `OracleReduction`, `OrientedReduction`, `WinReduction`, `◇`, `rcompose`
-│   └── RedFamily.lean            -- Computable `RedFamily`, `WinRedFamily`, choice-free `combine`
+│   └── ReductionFamily.lean            -- Computable `ReductionFamily`, `WinReductionFamily`, choice-free `combine`
 ├── Semantics/
 │   ├── Game.lean                 -- `IndGame`, `WinGame`, `adv_±`, `adv_win`, `goodDoubleAction`
 │   ├── ObsClose.lean             -- `ObsEq`, `ObsEqBounded`, `ObsClose δ`, state abstractions
@@ -559,12 +559,12 @@ ConstructiveCrypto/
 │   └── Soundness.lean            -- `computationalSoundness_ind`, `computationalSoundness_win`, `constructive_disjunction`
 ├── Cost/
 │   ├── ResourceAlgebra.lean      -- `ResourceAlgebra`, `CostModel`, Query/Rand/RAM/NAND/AT instances
-│   ├── CostBounds.lean           -- Reduction & `RedFamily` cost composition theorems
+│   ├── CostBounds.lean           -- Reduction & `ReductionFamily` cost composition theorems
 │   └── ConstructivityB4.lean     -- B.4 `Printer` model & Constructive Advantage Lifting Theorem
 ├── Tactic/
 │   ├── GameHopping.lean          -- `game_hopping`, `by_abstraction`, `by_rand_abstraction`, `until_bad`
 │   ├── Audit.lean                -- `def_reduction`, `#audit_constructive`
-│   └── Normalization/            -- `PMF`, `RState`, `BitVec`, `Group` simprocs
+│   └── Normalization/            -- `PMF`, `RandState`, `BitVec`, `Group` simprocs
 └── Examples/
     ├── Schemes/                  -- `PRG`, `PRF`, `SymEnc`, `PubEnc`, `MAC`, `Hash`
     ├── SecurityDefinitions/      -- `SecurePRG`, `SecurePRF`, `DDH`, `IndCpa`, `IndCca`, `EUFCMA`, `CollisionResistance`
@@ -575,7 +575,7 @@ ConstructiveCrypto/
 
 | Milestone | Scope | Verification Targets |
 |---|---|---|
-| **M1: Computable Core & Semantics** | `Comp`, `Rand`, `OracleImpl`, `Reduction`, `RedFamily`, `goodDoubleAction`, `ObsEq` / `ObsClose` | Zero-`Classical.choice` `RedFamily.combine`; `#audit_constructive` passing on sample reductions |
+| **M1: Computable Core & Semantics** | `Comp`, `Rand`, `OracleImpl`, `Reduction`, `ReductionFamily`, `goodDoubleAction`, `ObsEq` / `ObsClose` | Zero-`Classical.choice` `ReductionFamily.combine`; `#audit_constructive` passing on sample reductions |
 | **M2: Calculus, Soundness & Tactics** | `IndProof`, `WinProof`, `UntilBad`, `compile`, `computationalSoundness`, `substAssumption`, `game_hopping` + `by_abstraction` tactics | Automated soundness & disjunction corollaries; `StdGen` `#eval` smoke tests |
 | **M3: Core Hopscotch Parity Suite** | BitVec & Group simprocs, lazy-cache RF library | 1. Length-tripling PRG<br>2. Double SymEnc (`OTUC`)<br>3. `IND-CPA-Rand` → `IND-CPA`<br>4. ElGamal `OTUC-Pub` from `DDH`<br>5. `OTUC-Pub` → `OneTimeSecrecy` → `IND-CPA-Pub` (**composed end-to-end from DDH!**)<br>6. `Encrypt-then-MAC` `IND-CCA` (both 2-oracle and native `WinGame` EUF-CMA) |
 | **M4: Non-Constant Hybrids** | `familyUniform` $O(1)$ indexing + lazy batch-pair caching | 7. **GGM PRF from PRG** (non-constant depth $\kappa$, $O(1)$ hybrid index selection, `#audit_constructive` clean) |
@@ -588,12 +588,12 @@ ConstructiveCrypto/
 All five milestones (M1–M5) are implemented, verified with zero `sorry` and zero warnings (`weak.warningAsError := true`), and documented in the live Verso manual under `doc/`. Two refinements made the implementation even cleaner than the initial blueprint:
 
 1. **Zero Mathlib (`Dist α` over `Rat` + Computable `FiniteCyclicGroup`):** Instead of pulling in Mathlib's `PMF`, `ENNReal`, `ℝ`, and `Group`, Layer 2 uses an exact finite discrete rational distribution type `Dist α` built directly on Lean 4 core's `Rat` (`ConstructiveCrypto/Comp/Dist.lean`), paired with a lightweight computable `FiniteCyclicGroup` class (plus concrete `AddCyclicGroup n` for runtime testing). This yields fast builds, exact rational advantage arithmetic, and zero external dependencies.
-2. **Exact Constructivity Boundary (`Audit.lean`):** Because Lean 4 core's `Rat.add` / `Rat.mul` use `Classical.choice` internally for `coprime` proofs in `Init.Data.Rat.Basic`, semantic `Dist` expressions mention `Classical.choice` while every executable program and reduction (`Comp.*`, `AdvComp.exec`, syntactic `OracleReduction.*`, `OrientedReduction.*`, `WinReduction.*`, `RedFamily.*`, `WinRedFamily.*`, and every standalone `*_red` reduction) is verified by both `#audit_constructive` and `lake env lean Audit.lean` to depend on **zero `Classical.choice`**.
+2. **Exact Constructivity Boundary (`Audit.lean`):** Because Lean 4 core's `Rat.add` / `Rat.mul` use `Classical.choice` internally for `coprime` proofs in `Init.Data.Rat.Basic`, semantic `Dist` expressions mention `Classical.choice` while every executable program and reduction (`Comp.*`, `AdversaryComp.exec`, syntactic `OracleReduction.*`, `OrientedReduction.*`, `WinReduction.*`, `ReductionFamily.*`, `WinReductionFamily.*`, and every standalone `*_red` reduction) is verified by both `#audit_constructive` and `lake env lean Audit.lean` to depend on **zero `Classical.choice`**.
 3. **Actual Module Layout:**
-   - `ConstructiveCrypto/Comp/{ENat,Dist,Comp,Rand,OracleImpl,Reduction,RedFamily}.lean`
+   - `ConstructiveCrypto/Comp/{ENat,Dist,Comp,Rand,OracleImpl,Reduction,ReductionFamily}.lean`
    - `ConstructiveCrypto/Semantics/{Game,ObsClose,UntilBad}.lean`
    - `ConstructiveCrypto/Calculus/{Assumptions,ProofTree,Compile,Soundness}.lean`
    - `ConstructiveCrypto/Cost/{ResourceAlgebra,ConstructivityB4}.lean`
    - `ConstructiveCrypto/Tactic/GameHopping.lean` & `Audit.lean`
-   - `ConstructiveCrypto/Examples/{Defs,Proofs,Showcases}/` & `Main.lean` (runtime `AdvComp.exec` + `StdGen` smoke tests)
+   - `ConstructiveCrypto/Examples/{Defs,Proofs,Showcases}/` & `Main.lean` (runtime `AdversaryComp.exec` + `StdGen` smoke tests)
    - `doc/` (standalone Verso manual using `ma2bd/verso` @ `mb/keyboard-page-navigation-v4.36.0`)

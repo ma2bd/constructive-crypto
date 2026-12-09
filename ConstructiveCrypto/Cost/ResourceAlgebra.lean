@@ -1,4 +1,4 @@
-import ConstructiveCrypto.Comp.RedFamily
+import ConstructiveCrypto.Comp.ReductionFamily
 
 /-!
 # Pluggable Cost Models (`ResourceAlgebra`, `CostModel`, `ATCost`, `RAMCost`)
@@ -10,7 +10,7 @@ branching (`join`), and monotonicity (`le`), instantiated to:
 - **RAM (`Time × Space`)**
 - **Bernstein–Lange AT (`Area × Time`, scalar metric `area * time`)**
 
-Together with an inductive `AdvCostLe` / `RedCostLe` cost judgment and the generic
+Together with an inductive `AdversaryCostLe` / `ReductionCostLe` cost judgment and the generic
 reduction cost-composition theorem.
 -/
 
@@ -147,9 +147,9 @@ structure CostModel (OpI O_I R : Type) [ResourceAlgebra R] where
   randCost   : RandOp → R
   /-- Cost of invoking typed primitive operation `p : OpI`. -/
   opCost     : OpI → R
-  /-- Cost of reading local reduction state (`RedI.getState`). -/
+  /-- Cost of reading local reduction state (`ReductionEffect.getState`). -/
   readCost   : R
-  /-- Cost of writing local reduction state (`RedI.setState`). -/
+  /-- Cost of writing local reduction state (`ReductionEffect.setState`). -/
   writeCost  : R
 
 /-- Standard query-counting `CostModel` in `Nat`. -/
@@ -176,54 +176,54 @@ def CostModel.opCount (OpI O_I : Type) : CostModel OpI O_I Nat where
   readCost     := 0
   writeCost    := 0
 
-/-- Cost of a single `AdvI` call under `M`. -/
-def CostModel.advStepCost {OpI O_I R : Type} [ResourceAlgebra R]
-    (M : CostModel OpI O_I R) : AdvI OpI O_I → R
+/-- Cost of a single `AdversaryEffect` call under `M`. -/
+def CostModel.adversaryStepCost {OpI O_I R : Type} [ResourceAlgebra R]
+    (M : CostModel OpI O_I R) : AdversaryEffect OpI O_I → R
   | .oracle q => M.oracleCost q
   | .rand r   => M.randCost r
   | .op p     => M.opCost p
 
-/-- Cost of a single `RedI` call under `M`. -/
-def CostModel.redStepCost {OpI O_I S R : Type} [ResourceAlgebra R]
-    (M : CostModel OpI O_I R) : RedI OpI O_I S → R
+/-- Cost of a single `ReductionEffect` call under `M`. -/
+def CostModel.reductionStepCost {OpI O_I S R : Type} [ResourceAlgebra R]
+    (M : CostModel OpI O_I R) : ReductionEffect OpI O_I S → R
   | .oracle q   => M.oracleCost q
   | .rand r     => M.randCost r
   | .op p       => M.opCost p
   | .getState   => M.readCost
   | .setState _ => M.writeCost
 
-/-- Inductive worst-case cost bound for an `AdvComp` under `CostModel M`. -/
-inductive AdvCostLe {OpI O_I R : Type} [ra : ResourceAlgebra R]
+/-- Inductive worst-case cost bound for an `AdversaryComp` under `CostModel M`. -/
+inductive AdversaryCostLe {OpI O_I R : Type} [ra : ResourceAlgebra R]
     (M : CostModel OpI O_I R) {Op : OracleSpec OpI} {O : OracleSpec O_I} :
-    {α : Type} → R → AdvComp Op O α → Prop where
+    {α : Type} → R → AdversaryComp Op O α → Prop where
   /-- A pure return has cost `zero`. -/
-  | pure {α : Type} (a : α) : AdvCostLe M ra.zero (.pure a)
-  /-- A step `i` followed by continuation `k` (bounded by `c` on every branch) costs `seq (advStepCost i) c`. -/
-  | call {α : Type} {c : R} (i : AdvI OpI O_I) (k : AdvSpec Op O i → AdvComp Op O α) :
-      (∀ r, AdvCostLe M c (k r)) → AdvCostLe M (ra.seq (M.advStepCost i) c) (.call i k)
+  | pure {α : Type} (a : α) : AdversaryCostLe M ra.zero (.pure a)
+  /-- A step `i` followed by continuation `k` (bounded by `c` on every branch) costs `seq (adversaryStepCost i) c`. -/
+  | call {α : Type} {c : R} (i : AdversaryEffect OpI O_I) (k : AdversarySpec Op O i → AdversaryComp Op O α) :
+      (∀ r, AdversaryCostLe M c (k r)) → AdversaryCostLe M (ra.seq (M.adversaryStepCost i) c) (.call i k)
   /-- Weakening: any bound `c₁` can be relaxed to `c₂ ≥ c₁`. -/
-  | mono {α : Type} {c₁ c₂ : R} {comp : AdvComp Op O α} :
-      AdvCostLe M c₁ comp → ra.le c₁ c₂ → AdvCostLe M c₂ comp
+  | mono {α : Type} {c₁ c₂ : R} {comp : AdversaryComp Op O α} :
+      AdversaryCostLe M c₁ comp → ra.le c₁ c₂ → AdversaryCostLe M c₂ comp
 
-/-- Inductive worst-case cost bound for a `RedComp` under `CostModel M`. -/
-inductive RedCostLe {OpI O_I S R : Type} [ra : ResourceAlgebra R]
+/-- Inductive worst-case cost bound for a `ReductionComp` under `CostModel M`. -/
+inductive ReductionCostLe {OpI O_I S R : Type} [ra : ResourceAlgebra R]
     (M : CostModel OpI O_I R) {Op : OracleSpec OpI} {O : OracleSpec O_I} :
-    {α : Type} → R → RedComp Op O S α → Prop where
+    {α : Type} → R → ReductionComp Op O S α → Prop where
   /-- A pure return has cost `zero`. -/
-  | pure {α : Type} (a : α) : RedCostLe M ra.zero (.pure a)
-  /-- A reduction step `i` followed by continuation `k` (bounded by `c`) costs `seq (redStepCost i) c`. -/
-  | call {α : Type} {c : R} (i : RedI OpI O_I S) (k : RedSpec Op O S i → RedComp Op O S α) :
-      (∀ r, RedCostLe M c (k r)) → RedCostLe M (ra.seq (M.redStepCost i) c) (.call i k)
+  | pure {α : Type} (a : α) : ReductionCostLe M ra.zero (.pure a)
+  /-- A reduction step `i` followed by continuation `k` (bounded by `c`) costs `seq (reductionStepCost i) c`. -/
+  | call {α : Type} {c : R} (i : ReductionEffect OpI O_I S) (k : ReductionSpec Op O S i → ReductionComp Op O S α) :
+      (∀ r, ReductionCostLe M c (k r)) → ReductionCostLe M (ra.seq (M.reductionStepCost i) c) (.call i k)
   /-- Weakening: any bound `c₁` can be relaxed to `c₂ ≥ c₁`. -/
-  | mono {α : Type} {c₁ c₂ : R} {comp : RedComp Op O S α} :
-      RedCostLe M c₁ comp → ra.le c₁ c₂ → RedCostLe M c₂ comp
+  | mono {α : Type} {c₁ c₂ : R} {comp : ReductionComp Op O S α} :
+      ReductionCostLe M c₁ comp → ra.le c₁ c₂ → ReductionCostLe M c₂ comp
 
 /-- Cost bounds compose sequentially across `Comp.bind`. -/
-theorem AdvCostLe.bind {OpI O_I R : Type} [ra : ResourceAlgebra R]
+theorem AdversaryCostLe.bind {OpI O_I R : Type} [ra : ResourceAlgebra R]
     {M : CostModel OpI O_I R} {Op : OracleSpec OpI} {O : OracleSpec O_I} {α β : Type}
-    {c₁ c₂ : R} {a : AdvComp Op O α} {f : α → AdvComp Op O β}
-    (h₁ : AdvCostLe M c₁ a) (h₂ : ∀ x, AdvCostLe M c₂ (f x)) :
-    AdvCostLe M (ra.seq c₁ c₂) (a.bind f) := by
+    {c₁ c₂ : R} {a : AdversaryComp Op O α} {f : α → AdversaryComp Op O β}
+    (h₁ : AdversaryCostLe M c₁ a) (h₂ : ∀ x, AdversaryCostLe M c₂ (f x)) :
+    AdversaryCostLe M (ra.seq c₁ c₂) (a.bind f) := by
   induction h₁ with
   | pure x =>
     rw [ra.seq_zero_left]
@@ -234,20 +234,20 @@ theorem AdvCostLe.bind {OpI O_I R : Type} [ra : ResourceAlgebra R]
   | mono _ hle ih =>
     exact .mono ih (ra.seq_mono hle (ra.le_refl c₂))
 
-theorem AdvCostLe.map {OpI O_I R : Type} [ra : ResourceAlgebra R]
+theorem AdversaryCostLe.map {OpI O_I R : Type} [ra : ResourceAlgebra R]
     {M : CostModel OpI O_I R} {Op : OracleSpec OpI} {O : OracleSpec O_I} {α β : Type}
-    {c : R} {a : AdvComp Op O α} (f : α → β) (h : AdvCostLe M c a) :
-    AdvCostLe M c (a.map f) := by
+    {c : R} {a : AdversaryComp Op O α} (f : α → β) (h : AdversaryCostLe M c a) :
+    AdversaryCostLe M c (a.map f) := by
   unfold Comp.map
-  have h' := AdvCostLe.bind h (fun x => AdvCostLe.pure (M := M) (f x))
+  have h' := AdversaryCostLe.bind h (fun x => AdversaryCostLe.pure (M := M) (f x))
   rw [ra.seq_zero_right] at h'
   exact h'
 
-theorem RedCostLe.bind {OpI O_I S R : Type} [ra : ResourceAlgebra R]
+theorem ReductionCostLe.bind {OpI O_I S R : Type} [ra : ResourceAlgebra R]
     {M : CostModel OpI O_I R} {Op : OracleSpec OpI} {O : OracleSpec O_I} {α β : Type}
-    {c₁ c₂ : R} {a : RedComp Op O S α} {f : α → RedComp Op O S β}
-    (h₁ : RedCostLe M c₁ a) (h₂ : ∀ x, RedCostLe M c₂ (f x)) :
-    RedCostLe M (ra.seq c₁ c₂) (a.bind f) := by
+    {c₁ c₂ : R} {a : ReductionComp Op O S α} {f : α → ReductionComp Op O S β}
+    (h₁ : ReductionCostLe M c₁ a) (h₂ : ∀ x, ReductionCostLe M c₂ (f x)) :
+    ReductionCostLe M (ra.seq c₁ c₂) (a.bind f) := by
   induction h₁ with
   | pure x =>
     rw [ra.seq_zero_left]
@@ -259,12 +259,12 @@ theorem RedCostLe.bind {OpI O_I S R : Type} [ra : ResourceAlgebra R]
     exact .mono ih (ra.seq_mono hle (ra.le_refl c₂))
 
 /-- Lowering local state does not increase cost (when `readCost = writeCost = zero`, or in general
-paying at most the `RedCostLe` budget where state ops are free in `AdvCostLe`). -/
-theorem advCostLe_lowerState {OpI O_I S R : Type} [ra : ResourceAlgebra R]
+paying at most the `ReductionCostLe` budget where state ops are free in `AdversaryCostLe`). -/
+theorem adversaryCostLe_lowerState {OpI O_I S R : Type} [ra : ResourceAlgebra R]
     {M : CostModel OpI O_I R} {Op : OracleSpec OpI} {O : OracleSpec O_I} {α : Type}
     (hZeroLe : ∀ x : R, ra.le ra.zero x)
-    {c : R} {comp : RedComp Op O S α} (s : S) (h : RedCostLe M c comp) :
-    AdvCostLe M c (OracleReduction.lowerState comp s) := by
+    {c : R} {comp : ReductionComp Op O S α} (s : S) (h : ReductionCostLe M c comp) :
+    AdversaryCostLe M c (OracleReduction.lowerState comp s) := by
   induction h generalizing s with
   | pure a => exact .pure (a, s)
   | @call c' i k _ ih =>
@@ -288,68 +288,68 @@ theorem advCostLe_lowerState {OpI O_I S R : Type} [ra : ResourceAlgebra R]
 Given an `OracleReduction r` whose initialization costs at most `c_init` and whose per-query
 handler costs at most `c_step` under `M₁`, and an adversary `A` whose cost under `M₂` (where
 outer oracle queries are charged `c_step`, while `.rand`/`.op` keep their `M₁` cost) is at most
-`c_A`, the composed attack `r.applyToAdv A` costs at most `seq c_init c_A` under `M₁`! -/
+`c_A`, the composed attack `r.applyToAdversary A` costs at most `seq c_init c_A` under `M₁`! -/
 theorem oracleReduction_costBound {OpI I₁ I₂ R : Type} [ra : ResourceAlgebra R]
     {Op : OracleSpec OpI} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
     (M₁ : CostModel OpI I₁ R) (hZeroLe : ∀ x : R, ra.le ra.zero x)
     (r : OracleReduction Op O₁ O₂) (c_init c_step : R)
-    (hinit : AdvCostLe M₁ c_init r.initialState)
-    (hstep : ∀ q₂, RedCostLe M₁ c_step (r.queries q₂))
-    {Out : Type} (A : AdvComp Op O₂ Out) (c_A : R)
-    (hA : AdvCostLe
+    (hinit : AdversaryCostLe M₁ c_init r.initialState)
+    (hstep : ∀ q₂, ReductionCostLe M₁ c_step (r.queries q₂))
+    {Out : Type} (A : AdversaryComp Op O₂ Out) (c_A : R)
+    (hA : AdversaryCostLe
       { oracleCost := fun _ => c_step
         randCost := M₁.randCost
         opCost := M₁.opCost
         readCost := M₁.readCost
         writeCost := M₁.writeCost } c_A A) :
-    AdvCostLe M₁ (ra.seq c_init c_A) (r.applyToAdv A) := by
-  unfold OracleReduction.applyToAdv OracleReduction.applyToAdvWithState
-  apply AdvCostLe.map
-  have hlift : ∀ {α : Type} {c : R} (comp : AdvComp Op O₂ α),
-      AdvCostLe
+    AdversaryCostLe M₁ (ra.seq c_init c_A) (r.applyToAdversary A) := by
+  unfold OracleReduction.applyToAdversary OracleReduction.applyToAdversaryWithState
+  apply AdversaryCostLe.map
+  have hlift : ∀ {α : Type} {c : R} (comp : AdversaryComp Op O₂ α),
+      AdversaryCostLe
         { oracleCost := fun _ => c_step
           randCost := M₁.randCost
           opCost := M₁.opCost
           readCost := M₁.readCost
           writeCost := M₁.writeCost } c comp →
-      RedCostLe M₁ c (r.liftAdv comp) := by
+      ReductionCostLe M₁ c (r.liftAdversary comp) := by
     intro α c comp hcomp
     induction hcomp with
     | pure a => exact .pure a
     | call i k _ ih =>
       cases i with
-      | oracle q₂ => exact RedCostLe.bind (hstep q₂) ih
-      | rand rd   => exact RedCostLe.call (.rand rd) _ ih
-      | op p      => exact RedCostLe.call (.op p) _ ih
+      | oracle q₂ => exact ReductionCostLe.bind (hstep q₂) ih
+      | rand rd   => exact ReductionCostLe.call (.rand rd) _ ih
+      | op p      => exact ReductionCostLe.call (.op p) _ ih
     | mono _ hle ih => exact .mono ih hle
-  exact AdvCostLe.bind hinit (fun sr => advCostLe_lowerState hZeroLe sr (hlift A hA))
+  exact AdversaryCostLe.bind hinit (fun sr => adversaryCostLe_lowerState hZeroLe sr (hlift A hA))
 
-/-- **Cost Composition for Combined Reduction Families (`RedFamily.combine`)**:
+/-- **Cost Composition for Combined Reduction Families (`ReductionFamily.combine`)**:
 If every branch `idx` of a compiled reduction family `rf` satisfies the uniform cost budget
-`(c_init, c_step)` under `M₁`, then the single compiled attack `(rf.combine hw).applyToAdv A`
+`(c_init, c_step)` under `M₁`, then the single compiled attack `(rf.combine hw).applyToAdversary A`
 costs at most one uniform index draw (`M₁.randCost (.uniformFin rf.weight)`) plus `seq c_init c_A`! -/
-theorem redFamily_combine_costBound {OpI I₁ I₂ R : Type} [ra : ResourceAlgebra R]
+theorem reductionFamily_combine_costBound {OpI I₁ I₂ R : Type} [ra : ResourceAlgebra R]
     {Op : OracleSpec OpI} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
     (M₁ : CostModel OpI I₁ R) (hZeroLe : ∀ x : R, ra.le ra.zero x)
-    (rf : RedFamily Op O₁ O₂) (hw : 0 < rf.weight) (c_init c_step : R)
-    (hinit : ∀ idx : Fin rf.weight, AdvCostLe M₁ c_init (rf.select idx).red.initialState)
-    (hstep : ∀ (idx : Fin rf.weight) q₂, RedCostLe M₁ c_step ((rf.select idx).red.queries q₂))
-    (D : AdvComp Op O₂ Bool) (c_D : R)
-    (hD : AdvCostLe
+    (rf : ReductionFamily Op O₁ O₂) (hw : 0 < rf.weight) (c_init c_step : R)
+    (hinit : ∀ idx : Fin rf.weight, AdversaryCostLe M₁ c_init (rf.select idx).red.initialState)
+    (hstep : ∀ (idx : Fin rf.weight) q₂, ReductionCostLe M₁ c_step ((rf.select idx).red.queries q₂))
+    (D : AdversaryComp Op O₂ Bool) (c_D : R)
+    (hD : AdversaryCostLe
       { oracleCost := fun _ => c_step
         randCost := M₁.randCost
         opCost := M₁.opCost
         readCost := M₁.readCost
         writeCost := M₁.writeCost } c_D D) :
-    AdvCostLe M₁ (ra.seq (M₁.randCost (.uniformFin rf.weight hw)) (ra.seq c_init c_D))
-      ((rf.combine hw).applyToAdv D) := by
-  rw [RedFamily.combine_applyToAdv_eq]
-  refine AdvCostLe.call (.rand (.uniformFin rf.weight hw)) _ (fun idx => ?_)
+    AdversaryCostLe M₁ (ra.seq (M₁.randCost (.uniformFin rf.weight hw)) (ra.seq c_init c_D))
+      ((rf.combine hw).applyToAdversary D) := by
+  rw [ReductionFamily.combine_applyToAdversary_eq]
+  refine AdversaryCostLe.call (.rand (.uniformFin rf.weight hw)) _ (fun idx => ?_)
   have hbranch := oracleReduction_costBound M₁ hZeroLe (rf.select idx).red c_init c_step
     (hinit idx) (hstep idx) D c_D hD
-  unfold OrientedReduction.applyToAdv
+  unfold OrientedReduction.applyToAdversary
   split
-  · exact AdvCostLe.map Bool.not hbranch
-  · exact AdvCostLe.map id hbranch
+  · exact AdversaryCostLe.map Bool.not hbranch
+  · exact AdversaryCostLe.map id hbranch
 
 end ConstructiveCrypto

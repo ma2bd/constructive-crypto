@@ -178,10 +178,10 @@ and hopping between winning games via an `IndProof` whose distinguisher checks `
 inductive WinProof {OpI IIdx WIdx : Type} {Op : OracleSpec OpI} (evalOp : OpEval Op)
     (IndAs : IndAssumptions IIdx) (WinAs : WinAssumptions WIdx) :
     (q_b : ENat) → {I : Type} → {O : OracleSpec I} → {Out : Type} → WinGame O Out → Type 1 where
-  /-- Ideal / information-theoretic winning bound `advWin A W ≤ δ`. -/
+  /-- Ideal / information-theoretic winning bound `winProbability A W ≤ δ`. -/
   | ideal {I : Type} {O : OracleSpec I} {Out : Type} (q_b : ENat) (W : WinGame O Out)
       (δ : Rat) (hδ : 0 ≤ δ)
-      (h : ∀ A : AdvComp Op O Out, AdvQueryLe q_b A → advWin evalOp A W ≤ δ) :
+      (h : ∀ A : AdversaryComp Op O Out, AdversaryQueryLe q_b A → winProbability evalOp A W ≤ δ) :
       WinProof evalOp IndAs WinAs q_b W
   /-- Direct appeal to winning-game assumption `ℓ : WIdx`. -/
   | winAssumption (ℓ : WIdx) (q_b : ENat) :
@@ -190,9 +190,9 @@ inductive WinProof {OpI IIdx WIdx : Type} {Op : OracleSpec OpI} (evalOp : OpEval
   | winReduction {I₁ I₂ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {Out₁ Out₂ : Type}
       (r : WinReduction Op O₁ O₂ Out₁ Out₂) (q_out q_in : ENat)
       (W₁ : WinGame O₁ Out₁) (W₂ : WinGame O₂ Out₂)
-      (hq : ∀ A : AdvComp Op O₂ Out₂, AdvQueryLe q_out A → AdvQueryLe q_in (r.applyToAdv A))
-      (hwin : ∀ A : AdvComp Op O₂ Out₂, AdvQueryLe q_out A →
-        advWin evalOp A W₂ ≤ advWin evalOp (r.applyToAdv A) W₁) :
+      (hq : ∀ A : AdversaryComp Op O₂ Out₂, AdversaryQueryLe q_out A → AdversaryQueryLe q_in (r.applyToAdversary A))
+      (hwin : ∀ A : AdversaryComp Op O₂ Out₂, AdversaryQueryLe q_out A →
+        winProbability evalOp A W₂ ≤ winProbability evalOp (r.applyToAdversary A) W₁) :
       WinProof evalOp IndAs WinAs q_in W₁ →
       WinProof evalOp IndAs WinAs q_out W₂
   /-- Hop from winning game `W₁` to `W₂` via an indistinguishability proof `o₁ ≈ o₂` and distinguisher wrapper `toDist`. -/
@@ -200,9 +200,9 @@ inductive WinProof {OpI IIdx WIdx : Type} {Op : OracleSpec OpI} (evalOp : OpEval
       (q_b q_ind : ENat) (W₁ W₂ : WinGame O Out)
       (o₁ o₂ : OracleImpl O')
       (toDist : WinReduction Op O' O Bool Out)
-      (hq : ∀ A : AdvComp Op O Out, AdvQueryLe q_b A → AdvQueryLe q_ind (toDist.applyToAdv A))
-      (hbridge : ∀ A : AdvComp Op O Out, AdvQueryLe q_b A →
-        advWin evalOp A W₁ - advWin evalOp A W₂ ≤ advUnsigned evalOp (toDist.applyToAdv A) o₁ o₂) :
+      (hq : ∀ A : AdversaryComp Op O Out, AdversaryQueryLe q_b A → AdversaryQueryLe q_ind (toDist.applyToAdversary A))
+      (hbridge : ∀ A : AdversaryComp Op O Out, AdversaryQueryLe q_b A →
+        winProbability evalOp A W₁ - winProbability evalOp A W₂ ≤ unsignedAdvantage evalOp (toDist.applyToAdversary A) o₁ o₂) :
       IndProof evalOp IndAs WinAs q_ind o₁ o₂ →
       WinProof evalOp IndAs WinAs q_b W₂ →
       WinProof evalOp IndAs WinAs q_b W₁

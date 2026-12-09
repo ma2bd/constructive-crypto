@@ -39,11 +39,11 @@ def SecurePRGAssumptions {l s : Nat} (G : PRG l s) : IndAssumptions Unit :=
 
 /-- Multi-sample PRG oracle (used in GGM): each query `()` draws a fresh seed / fresh output! -/
 def PRG.freshRealOracle {l s : Nat} (G : PRG l s) : OracleImpl (PRGSpec l s) :=
-  statelessImpl (PRGSpec l s) (fun _ => (Dist.uniformBitVec l).map G.eval)
+  OracleImpl.stateless (PRGSpec l s) (fun _ => (Dist.uniformBitVec l).map G.eval)
 
 /-- Multi-sample ideal PRG oracle: each query `()` draws a fresh uniform `BitVec (l + s)`. -/
 def PRG.freshIdealOracle (l s : Nat) : OracleImpl (PRGSpec l s) :=
-  statelessImpl (PRGSpec l s) (fun _ => Dist.uniformBitVec (l + s))
+  OracleImpl.stateless (PRGSpec l s) (fun _ => Dist.uniformBitVec (l + s))
 
 /-- **Length-tripling PRG** built from a length-doubling PRG `G : PRG l l`:
 given seed `x : BitVec l`, compute `(a, b) := split (G x)` and `(c, d) := split (G b)`,

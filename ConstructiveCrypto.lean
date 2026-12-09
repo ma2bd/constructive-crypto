@@ -4,7 +4,7 @@ import ConstructiveCrypto.Comp.Comp
 import ConstructiveCrypto.Comp.Rand
 import ConstructiveCrypto.Comp.OracleImpl
 import ConstructiveCrypto.Comp.Reduction
-import ConstructiveCrypto.Comp.RedFamily
+import ConstructiveCrypto.Comp.ReductionFamily
 import ConstructiveCrypto.Semantics.Game
 import ConstructiveCrypto.Semantics.ObsClose
 import ConstructiveCrypto.Semantics.UntilBad

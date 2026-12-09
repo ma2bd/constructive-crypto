@@ -26,11 +26,11 @@ def otucDouble_oracleRed {K₁ M R₁ C₁ C₂ : Type}
     (E₁ : SymEnc K₁ M R₁ C₁) :
     OracleReduction Op (SymEncSpec C₁ C₂) (SymEncSpec M C₂) where
   stateType := K₁
-  initialState := sampleAdv K₁
+  initialState := AdversaryComp.sample K₁
   queries m :=
-    getRed.bind fun k₁ =>
-    (sampleRed R₁).bind fun r₁ =>
-    queryRed (E₁.enc k₁ m r₁)
+    ReductionComp.get.bind fun k₁ =>
+    (ReductionComp.sample R₁).bind fun r₁ =>
+    ReductionComp.query (E₁.enc k₁ m r₁)
 
 /-- Standalone 0-`Classical.choice` reduction program extracted from the double-encryption proof. -/
 def otucDouble_red {K₁ M R₁ C₁ C₂ : Type}
@@ -60,22 +60,22 @@ def otucDouble_proof {K₁ K₂ M R₁ R₂ C₁ C₂ : Type}
     by_abstraction (fun k : K₁ × K₂ => k)
     refine ⟨?_, ?_⟩
     · simp only [SymEnc.realOracle, OracleReduction.apply, otucDouble_oracleRed,
-        evalAdvState_sampleAdv, ComputableSample.uniformDist_prod, Dist.map_bind, Dist.map_map]
+        evalAdversaryState_sample, ComputableSample.uniformDist_prod, Dist.map_bind, Dist.map_map]
       exact dist_bind_map_comm (ComputableSample.uniformDist K₁) (ComputableSample.uniformDist K₂) Prod.mk
     · intro m ⟨k₁, k₂⟩
       simp only [SymEnc.realOracle, doubleSymEnc, OracleReduction.apply, otucDouble_oracleRed,
-        evalRed_bind, evalRed_getRed, evalRed_sampleRed, evalRed_queryRed,
+        evalReduction_bind, evalReduction_get, evalReduction_sample, evalReduction_query,
         ComputableSample.uniformDist_prod, Dist.map_bind, Dist.pure_bind, Dist.map_map]
       rfl
   · -- Hop 3: `R ◇ idealRandOracle C₁ C₂ ≈ idealRandOracle M C₂`
     by_abstraction (fun _ : K₁ × Unit => ())
     refine ⟨?_, ?_⟩
-    · simp only [SymEnc.idealRandOracle, statelessImpl, OracleReduction.apply,
-        otucDouble_oracleRed, evalAdvState_sampleAdv, Dist.pure_bind, Dist.map_map]
+    · simp only [SymEnc.idealRandOracle, OracleImpl.stateless, OracleReduction.apply,
+        otucDouble_oracleRed, evalAdversaryState_sample, Dist.pure_bind, Dist.map_map]
       exact dist_map_const _ ()
     · intro m ⟨k₁, _⟩
-      simp only [SymEnc.idealRandOracle, statelessImpl, OracleReduction.apply,
-        otucDouble_oracleRed, evalRed_bind, evalRed_getRed, evalRed_sampleRed, evalRed_queryRed,
+      simp only [SymEnc.idealRandOracle, OracleImpl.stateless, OracleReduction.apply,
+        otucDouble_oracleRed, evalReduction_bind, evalReduction_get, evalReduction_sample, evalReduction_query,
         Dist.pure_bind, Dist.map_bind, Dist.map_map, mapSecond_apply]
       change (ComputableSample.uniformDist R₁).bind (fun _ =>
         (ComputableSample.uniformDist C₂).map fun c => (c, ())) = _
@@ -86,31 +86,31 @@ theorem otucDouble_security {K₁ K₂ M R₁ R₂ C₁ C₂ : Type}
     [ComputableSample K₁] [ComputableSample K₂]
     [ComputableSample R₁] [ComputableSample R₂] [ComputableSample C₂]
     (E₁ : SymEnc K₁ M R₁ C₁) (E₂ : SymEnc K₂ C₁ R₂ C₂)
-    (D : AdvComp Op (SymEncSpec M C₂) Bool) :
-    advUnsigned evalOp D (doubleSymEnc E₁ E₂).realOracle (SymEnc.idealRandOracle M C₂) ≤
-    advUnsigned evalOp ((otucDouble_red (Op := Op) E₁).applyToAdv D)
+    (D : AdversaryComp Op (SymEncSpec M C₂) Bool) :
+    unsignedAdvantage evalOp D (doubleSymEnc E₁ E₂).realOracle (SymEnc.idealRandOracle M C₂) ≤
+    unsignedAdvantage evalOp ((otucDouble_red (Op := Op) E₁).applyToAdversary D)
       E₂.realOracle (SymEnc.idealRandOracle C₁ C₂) := by
   have hs := computationalSoundness_ind (otucDouble_proof (evalOp := evalOp) E₁ E₂) D
     (Comp.QueryLe.top _ D)
   have hrw : (compileInd (otucDouble_proof (evalOp := evalOp) E₁ E₂)).indUnsignedSum evalOp D =
-      advUnsigned evalOp ((otucDouble_red (Op := Op) E₁).applyToAdv D)
+      unsignedAdvantage evalOp ((otucDouble_red (Op := Op) E₁).applyToAdversary D)
         E₂.realOracle (SymEnc.idealRandOracle C₁ C₂) := by
     dsimp only [IndReductionBundle.indUnsignedSum, otucDouble_proof, compileInd,
-      IndReductionBundle.append, IndReductionBundle.pureLoss, IndReductionBundle.rcomp,
+      IndReductionBundle.append, IndReductionBundle.pureLoss, IndReductionBundle.precompose,
       IndAssumptions.single, IndProof.ofObsEq, IndProof.reductionTop, otucDouble_red]
     simp only [List.map_cons, List.map_nil, sumRat_cons, sumRat_nil, ↓reduceDIte,
-      redFamilyWeightedAdv_append, redFamilyWeightedAdv_empty, redFamilyWeightedAdv_rcomp,
-      redFamilyWeightedAdv_single, OrientedReduction.identity, advSigned_oriented_false,
-      advSigned_identity_applyToAdv, winReduction_ofOriented_applyToAdv]
-    unfold advUnsigned
-    rw [advSigned_oriented_false]
+      reductionFamilyWeightedAdvantage_append, reductionFamilyWeightedAdvantage_empty, reductionFamilyWeightedAdvantage_precompose,
+      reductionFamilyWeightedAdvantage_single, OrientedReduction.identity, signedAdvantage_oriented_false,
+      signedAdvantage_identity_applyToAdversary, winReduction_ofOriented_applyToAdversary]
+    unfold unsignedAdvantage
+    rw [signedAdvantage_oriented_false]
     have h0 : ∀ x : Rat, (0 + (x + 0)).abs + 0 = x.abs := fun x => by grind
     exact h0 _
   have hwin : (compileInd (otucDouble_proof (evalOp := evalOp) E₁ E₂)).winSum evalOp D = 0 :=
     IndReductionBundle.winSum_empty _ _ _
   have hstat : (compileInd (otucDouble_proof (evalOp := evalOp) E₁ E₂)).statLoss = 0 := by
     dsimp only [otucDouble_proof, compileInd, IndReductionBundle.append,
-      IndReductionBundle.pureLoss, IndReductionBundle.rcomp, IndProof.ofObsEq, IndProof.reductionTop]
+      IndReductionBundle.pureLoss, IndReductionBundle.precompose, IndProof.ofObsEq, IndProof.reductionTop]
     grind
   rw [hrw, hwin, hstat] at hs
   grind

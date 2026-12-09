@@ -8,7 +8,7 @@ Hopscotch's flagship proof: proves that the Goldreich–Goldwasser–Micali (GGM
 `ggmPRF G κ : PRF (BitVec l) (BitVec κ) (BitVec l)` is a secure PRF against any `q`-query
 adversary assuming `G : PRG l l` is a secure length-doubling PRG:
 1. **Multi-sample PRG from single-sample PRG** (`freshPRG_of_securePRG_proof`, weight `q`):
-   `q`-step hybrid using `IndProof.longSequence` + `CorrectAbstractionB`.
+   `q`-step hybrid using `IndProof.longSequence` + `CorrectAbstractionBounded`.
 2. **GGM PRF from multi-sample PRG** (`ggm_from_freshPRG_proof`, weight `κ`):
    `κ`-step non-constant-depth tree hybrid using `IndProof.longSequence κ`, lazy-to-eager root
    abstraction, and sibling-completion `by_rand_abstraction` (`fillTable`).
@@ -107,14 +107,14 @@ def freshPRGStepRed {l s : Nat} (G : PRG l s) (q : Nat) (i : Fin q) :
   stateType := Nat
   initialState := Comp.pure 0
   queries _ :=
-    getRed.bind fun cnt =>
-    (setRed (cnt + 1)).bind fun _ =>
+    ReductionComp.get.bind fun cnt =>
+    (ReductionComp.set (cnt + 1)).bind fun _ =>
     if cnt < i.val then
-      sampleRed (BitVec (l + s))
+      ReductionComp.sample (BitVec (l + s))
     else if cnt = i.val then
-      queryRed ()
+      ReductionComp.query ()
     else
-      (sampleRed (BitVec l)).bind fun seed => Comp.pure (G.eval seed)
+      (ReductionComp.sample (BitVec l)).bind fun seed => Comp.pure (G.eval seed)
 
 /-- Helper: `freshPRGHybrid q i.castSucc ≈ freshPRGStepRed i ◇ G.realOracle`. -/
 private theorem freshPRG_step_real_obsEq {l s : Nat} (G : PRG l s) (q : Nat) (i : Fin q) :
@@ -166,14 +166,14 @@ private theorem freshPRG_step_real_obsEq {l s : Nat} (G : PRG l s) (q : Nat) (i 
       (st.1, if st.1 ≤ i.val then some st.2 else none))
     refine ⟨?_, ?_⟩
     · simp only [OracleReduction.apply, freshPRGStepRed, PRG.realOracle, eager,
-        evalAdvState_pure, Dist.map_bind, Dist.map_pure, Nat.zero_le, ↓reduceIte]
+        evalAdversaryState_pure, Dist.map_bind, Dist.map_pure, Nat.zero_le, ↓reduceIte]
       rfl
     · intro _ ⟨(cnt : Nat), (seed : BitVec l)⟩
       by_cases hlt : cnt < i.val
       · have hle1 : cnt ≤ i.val := by omega
         have hle2 : cnt + 1 ≤ i.val := by omega
         simp only [OracleReduction.apply, freshPRGStepRed, PRG.realOracle, eager,
-          evalRed_bind, evalRed_getRed, evalRed_setRed, evalRed_sampleRed,
+          evalReduction_bind, evalReduction_get, evalReduction_set, evalReduction_sample,
           ComputableSample.uniformDist_bitVec, hlt, hle1, ↓reduceIte,
           Dist.pure_bind, Dist.map_map]
         apply congrArg (Dist.map · (Dist.uniformBitVec (l + s)))
@@ -183,11 +183,11 @@ private theorem freshPRG_step_real_obsEq {l s : Nat} (G : PRG l s) (q : Nat) (i 
           have hle1 : i.val ≤ i.val := Nat.le_refl _
           have hnle2 : ¬ (i.val + 1 ≤ i.val) := by omega
           simp only [OracleReduction.apply, freshPRGStepRed, PRG.realOracle, eager,
-            evalRed_bind, evalRed_getRed, evalRed_setRed, evalRed_queryRed,
+            evalReduction_bind, evalReduction_get, evalReduction_set, evalReduction_query,
             hlt, hle1, hnle2, ↓reduceIte, Dist.pure_bind, Dist.map_pure, mapSecond_apply]
         · have hnle2 : ¬ (cnt + 1 ≤ i.val) := by omega
           simp only [OracleReduction.apply, freshPRGStepRed, PRG.realOracle, eager,
-            evalRed_bind, evalRed_getRed, evalRed_setRed, evalRed_sampleRed, evalRed_pure,
+            evalReduction_bind, evalReduction_get, evalReduction_set, evalReduction_sample, evalReduction_pure,
             ComputableSample.uniformDist_bitVec, hlt, heq, ↓reduceIte,
             Dist.pure_bind, Dist.bind_map, Dist.map_bind]
           apply congrArg (Dist.bind (Dist.uniformBitVec l))
@@ -216,14 +216,14 @@ private theorem freshPRG_step_ideal_obsEq {l s : Nat} (G : PRG l s) (q : Nat) (i
       (st.1, if st.1 ≤ i.val then some st.2 else none))
     refine ⟨?_, ?_⟩
     · simp only [OracleReduction.apply, freshPRGStepRed, PRG.idealOracle, eager,
-        evalAdvState_pure, Dist.map_bind, Dist.map_pure, Nat.zero_le, ↓reduceIte]
+        evalAdversaryState_pure, Dist.map_bind, Dist.map_pure, Nat.zero_le, ↓reduceIte]
       rfl
     · intro _ ⟨(cnt : Nat), (y₀ : BitVec (l + s))⟩
       by_cases hlt : cnt < i.val
       · have hle1 : cnt ≤ i.val := by omega
         have hle2 : cnt + 1 ≤ i.val := by omega
         simp only [OracleReduction.apply, freshPRGStepRed, PRG.idealOracle, eager,
-          evalRed_bind, evalRed_getRed, evalRed_setRed, evalRed_sampleRed,
+          evalReduction_bind, evalReduction_get, evalReduction_set, evalReduction_sample,
           ComputableSample.uniformDist_bitVec, hlt, hle1, ↓reduceIte,
           Dist.pure_bind, Dist.map_map]
         apply congrArg (Dist.map · (Dist.uniformBitVec (l + s)))
@@ -233,11 +233,11 @@ private theorem freshPRG_step_ideal_obsEq {l s : Nat} (G : PRG l s) (q : Nat) (i
           have hle1 : i.val ≤ i.val := Nat.le_refl _
           have hnle2 : ¬ (i.val + 1 ≤ i.val) := by omega
           simp only [OracleReduction.apply, freshPRGStepRed, PRG.idealOracle, eager,
-            evalRed_bind, evalRed_getRed, evalRed_setRed, evalRed_queryRed,
+            evalReduction_bind, evalReduction_get, evalReduction_set, evalReduction_query,
             hlt, hle1, hnle2, ↓reduceIte, Dist.pure_bind, Dist.map_pure, mapSecond_apply]
         · have hnle2 : ¬ (cnt + 1 ≤ i.val) := by omega
           simp only [OracleReduction.apply, freshPRGStepRed, PRG.idealOracle, eager,
-            evalRed_bind, evalRed_getRed, evalRed_setRed, evalRed_sampleRed, evalRed_pure,
+            evalReduction_bind, evalReduction_get, evalReduction_set, evalReduction_sample, evalReduction_pure,
             ComputableSample.uniformDist_bitVec, hlt, heq, ↓reduceIte,
             Dist.pure_bind, Dist.bind_map, Dist.map_bind]
           apply congrArg (Dist.bind (Dist.uniformBitVec l))
@@ -282,16 +282,16 @@ def freshPRG_of_securePRG_proof {l s : Nat} (G : PRG l s) (q : Nat) :
   · -- `freshRealOracle ≈ freshPRGHybrid q 0`
     by_abstraction ← (fun _ : Nat => ())
     refine ⟨rfl, fun _ _ => ?_⟩
-    simp [PRG.freshRealOracle, statelessImpl, freshPRGHybrid, Dist.map_map]
+    simp [PRG.freshRealOracle, OracleImpl.stateless, freshPRGHybrid, Dist.map_map]
   · -- `freshPRGHybrid q (Fin.last q) ≈ freshIdealOracle` (for `≤ q` queries)
     refine IndProof.ofObsEqBounded (ObsClose.symm ?_)
-    apply obsEqBounded_of_correctAbstractionB _ _ (fun k (_ : Unit) => q - k) q
-    refine ⟨by simp [PRG.freshIdealOracle, statelessImpl, freshPRGHybrid], ?_⟩
+    apply obsEqBounded_of_correctAbstractionBounded _ _ (fun k (_ : Unit) => q - k) q
+    refine ⟨by simp [PRG.freshIdealOracle, OracleImpl.stateless, freshPRGHybrid], ?_⟩
     intro _ k hk _
     left
     have hlt : q - (k + 1) < (Fin.last q).val := by simp [Fin.last]; omega
     have hsub : q - (k + 1) + 1 = q - k := by omega
-    simp only [PRG.freshIdealOracle, statelessImpl, freshPRGHybrid, hlt, hsub, ↓reduceIte, Dist.map_map]
+    simp only [PRG.freshIdealOracle, OracleImpl.stateless, freshPRGHybrid, hlt, hsub, ↓reduceIte, Dist.map_map]
     rfl
   · -- Step `i : Fin q`
     intro i
@@ -335,13 +335,13 @@ def ggmStepRed {l : Nat} (G : PRG l l) (κ : Nat) (i : Fin κ) :
     let pref := bs.take i.val
     let b := bs.getD i.val false
     let suf := bs.drop (i.val + 1)
-    getRed.bind fun tbl =>
+    ReductionComp.get.bind fun tbl =>
     match tbl.lookup pref with
     | some (s₀, s₁) => Comp.pure (ggmWalk G (if b then s₁ else s₀) suf)
     | none =>
-      (queryRed ()).bind fun y =>
+      (ReductionComp.query ()).bind fun y =>
       let pair := bitVecSplit y
-      (setRed ((pref, pair) :: tbl)).bind fun _ =>
+      (ReductionComp.set ((pref, pair) :: tbl)).bind fun _ =>
       Comp.pure (ggmWalk G (if b then pair.2 else pair.1) suf)
 
 /-- Query bound of `ggmStepRed`: each outer query makes at most `1` inner PRG query, so
@@ -352,19 +352,19 @@ theorem ggmStepRed_queryBound {l : Nat} (G : PRG l l) (κ : Nat) (i : Fin κ) (q
     OracleReduction.QueryBound.linear (ggmStepRed (Op := Op) G κ i) 0 1
     (Comp.QueryLe.pure _) (fun x => by
       dsimp only [ggmStepRed]
-      change Comp.QueryLe RedI.isOracle (0 + 1) _
+      change Comp.QueryLe ReductionEffect.isOracle (0 + 1) _
       refine Comp.QueryLe.bind ?_ (fun tbl => ?_)
-      · exact Comp.QueryLe.callFree RedI.getState _ rfl (fun _ => Comp.QueryLe.pure _)
+      · exact Comp.QueryLe.callFree ReductionEffect.getState _ rfl (fun _ => Comp.QueryLe.pure _)
       · cases tbl.lookup ((bitsOf κ x).take i.val) with
         | some p => exact Comp.QueryLe.mono (Comp.QueryLe.pure _) (ENat.ofNat_le_ofNat.mpr (Nat.zero_le 1))
         | none =>
-          change Comp.QueryLe RedI.isOracle (1 + 0) _
+          change Comp.QueryLe ReductionEffect.isOracle (1 + 0) _
           refine Comp.QueryLe.bind ?_ (fun y => ?_)
-          · change Comp.QueryLe RedI.isOracle (0 + 1) _
-            exact Comp.QueryLe.callCount (count := RedI.isOracle) (RedI.oracle ()) _ rfl (fun _ => Comp.QueryLe.pure _)
-          · change Comp.QueryLe RedI.isOracle (0 + 0) _
+          · change Comp.QueryLe ReductionEffect.isOracle (0 + 1) _
+            exact Comp.QueryLe.callCount (count := ReductionEffect.isOracle) (ReductionEffect.oracle ()) _ rfl (fun _ => Comp.QueryLe.pure _)
+          · change Comp.QueryLe ReductionEffect.isOracle (0 + 0) _
             refine Comp.QueryLe.bind ?_ (fun _ => Comp.QueryLe.pure _)
-            exact Comp.QueryLe.callFree (RedI.setState _) _ rfl (fun _ => Comp.QueryLe.pure _)) q
+            exact Comp.QueryLe.callFree (ReductionEffect.setState _) _ rfl (fun _ => Comp.QueryLe.pure _)) q
   have hq : 0 + q * 1 = q := by omega
   rw [hq] at hlin
   intro Out A hA
@@ -763,13 +763,13 @@ private theorem ggm_step_real_obsEq {l : Nat} (G : PRG l l) (κ : Nat) (i : Fin 
     obs_eq_by_abstraction (fun st : RFTable (List Bool) (BitVec l × BitVec l) × Unit => st.1.lookup)
     refine ⟨rfl, ?_⟩
     intro x ⟨tbl, _⟩
-    simp only [OracleReduction.apply, ggmStepRed, PRG.freshRealOracle, statelessImpl, mid,
-      evalRed_bind, evalRed_getRed, Dist.pure_bind]
+    simp only [OracleReduction.apply, ggmStepRed, PRG.freshRealOracle, OracleImpl.stateless, mid,
+      evalReduction_bind, evalReduction_get, Dist.pure_bind]
     cases hlk : tbl.lookup ((bitsOf κ x).take i.val) with
     | some pair =>
-      simp only [evalRed_pure, Dist.map_pure, mapSecond_apply]
+      simp only [evalReduction_pure, Dist.map_pure, mapSecond_apply]
     | none =>
-      simp only [evalRed_bind, evalRed_queryRed, evalRed_setRed, evalRed_pure,
+      simp only [evalReduction_bind, evalReduction_query, evalReduction_set, evalReduction_pure,
         Dist.map_bind, Dist.bind_map, Dist.pure_bind, Dist.map_map]
       apply congrArg (Dist.map · (Dist.uniformBitVec l))
       funext s
@@ -790,13 +790,13 @@ private theorem ggm_step_ideal_obsEq {l : Nat} (G : PRG l l) (κ : Nat) (i : Fin
     obs_eq_by_abstraction (fun st : RFTable (List Bool) (BitVec l × BitVec l) × Unit => st.1.lookup)
     refine ⟨rfl, ?_⟩
     intro x ⟨tbl, _⟩
-    simp only [OracleReduction.apply, ggmStepRed, PRG.freshIdealOracle, statelessImpl,
-      ggmPairFnOracle, evalRed_bind, evalRed_getRed, Dist.pure_bind]
+    simp only [OracleReduction.apply, ggmStepRed, PRG.freshIdealOracle, OracleImpl.stateless,
+      ggmPairFnOracle, evalReduction_bind, evalReduction_get, Dist.pure_bind]
     cases hlk : tbl.lookup ((bitsOf κ x).take i.val) with
     | some pair =>
-      simp only [evalRed_pure, Dist.map_pure, mapSecond_apply]
+      simp only [evalReduction_pure, Dist.map_pure, mapSecond_apply]
     | none =>
-      simp only [evalRed_bind, evalRed_queryRed, evalRed_setRed, evalRed_pure,
+      simp only [evalReduction_bind, evalReduction_query, evalReduction_set, evalReduction_pure,
         Dist.map_bind, Dist.bind_map, Dist.pure_bind, Dist.map_map]
       have hsplit := uniformBitVec_map_split l l
       have hfn : (Dist.uniformBitVec (l + l)).map (fun y =>
@@ -1055,27 +1055,27 @@ def ggm_from_freshPRG_proof {l : Nat} (G : PRG l l) (κ : Nat) (q : Nat) :
 /-- Standalone 0-`Classical.choice` reduction family of weight `κ * q` from `SecurePRF (ggmPRF G κ)`
 directly to `SecurePRG G`: composes every level `i : Fin κ` with every query slot `j : Fin q`! -/
 def ggm_prg_family {l : Nat} (G : PRG l l) (κ q : Nat) :
-    RedFamily Op (PRGSpec l l) (PRFSpec (BitVec κ) (BitVec l)) :=
-  RedFamily.family κ fun i =>
-    RedFamily.rcomp (ggmStepRed G κ i)
-      (RedFamily.family q fun j =>
-        RedFamily.single { red := freshPRGStepRed G q j, flip := false })
+    ReductionFamily Op (PRGSpec l l) (PRFSpec (BitVec κ) (BitVec l)) :=
+  ReductionFamily.family κ fun i =>
+    ReductionFamily.precompose (ggmStepRed G κ i)
+      (ReductionFamily.family q fun j =>
+        ReductionFamily.single { red := freshPRGStepRed G q j, flip := false })
 
 /-- Weight of `ggm_prg_family G κ q` is `κ * q`. -/
 theorem ggm_prg_family_weight {l : Nat} (G : PRG l l) (κ q : Nat) :
     (ggm_prg_family (Op := Op) G κ q).weight = κ * q := by
-  have hq : ∀ n : Nat, RedFamily.sumFinNat n (fun _ => 1) = n := by
-    intro n; induction n with | zero => rfl | succ m ih => simp only [RedFamily.sumFinNat, ih]
-  have hκ : ∀ n : Nat, RedFamily.sumFinNat n (fun _ => q) = n * q := by
+  have hq : ∀ n : Nat, ReductionFamily.sumFinNat n (fun _ => 1) = n := by
+    intro n; induction n with | zero => rfl | succ m ih => simp only [ReductionFamily.sumFinNat, ih]
+  have hκ : ∀ n : Nat, ReductionFamily.sumFinNat n (fun _ => q) = n * q := by
     intro n
     induction n with
-    | zero => simp [RedFamily.sumFinNat]
+    | zero => simp [ReductionFamily.sumFinNat]
     | succ m ih =>
-      simp only [RedFamily.sumFinNat, ih]
+      simp only [ReductionFamily.sumFinNat, ih]
       rw [Nat.add_mul, Nat.one_mul]
-  unfold ggm_prg_family RedFamily.weight
-  dsimp only [RedFamily.weight]
-  rw [show (fun _ : Fin κ => RedFamily.sumFinNat q fun _ => 1) = (fun _ => q) from by funext _; exact hq q]
+  unfold ggm_prg_family ReductionFamily.weight
+  dsimp only [ReductionFamily.weight]
+  rw [show (fun _ : Fin κ => ReductionFamily.sumFinNat q fun _ => 1) = (fun _ => q) from by funext _; exact hq q]
   exact hκ κ
 
 /-- Standalone 0-`Classical.choice` combined PRG distinguisher for `ggmPRF G κ`:
@@ -1091,17 +1091,17 @@ def ggm_prg_red {l : Nat} (G : PRG l l) (κ q : Nat) (hpos : 0 < κ * q) :
 For every `q`-query PRF adversary `D` (`0 < κ * q`):
 `adv(D, GGM-PRF) ≤ (κ * q) * adv(ggm_prg_red D, PRG)`! -/
 theorem ggm_securePRF_security {l : Nat} (G : PRG l l) (κ q : Nat) (hpos : 0 < κ * q)
-    (D : AdvComp Op (PRFSpec (BitVec κ) (BitVec l)) Bool) (hD : AdvQueryLe (.ofNat q) D) :
-    advUnsigned evalOp D (ggmPRF G κ).realOracle (PRF.randomFunctionOracle (BitVec κ) (BitVec l)) ≤
+    (D : AdversaryComp Op (PRFSpec (BitVec κ) (BitVec l)) Bool) (hD : AdversaryQueryLe (.ofNat q) D) :
+    unsignedAdvantage evalOp D (ggmPRF G κ).realOracle (PRF.randomFunctionOracle (BitVec κ) (BitVec l)) ≤
     ((κ * q : Nat) : Rat) *
-      advUnsigned evalOp ((ggm_prg_red (Op := Op) G κ q hpos).applyToAdv D)
+      unsignedAdvantage evalOp ((ggm_prg_red (Op := Op) G κ q hpos).applyToAdversary D)
         G.realOracle (PRG.idealOracle l l) := by
   -- Use exact signed soundness of `ggm_from_freshPRG_proof` + `freshPRG_of_securePRG_proof`!
   have h1 := computationalSoundness_ind_exact (ggm_from_freshPRG_proof (evalOp := evalOp) G κ q)
     (fun ℓ => Empty.elim ℓ)
     (by
       dsimp only [ggm_from_freshPRG_proof, IndProof.longStep, compileInd, IndReductionBundle.append,
-        IndReductionBundle.pureLoss, IndReductionBundle.rcomp, IndReductionBundle.family,
+        IndReductionBundle.pureLoss, IndReductionBundle.precompose, IndReductionBundle.family,
         IndProof.ofObsEq]
       have hzero : sumRat ((List.finRange κ).map fun _ => (0 : Rat) + ((0 : Rat) + (0 : Rat))) = 0 := by
         have hz : (fun _ : Fin κ => (0 : Rat) + ((0 : Rat) + (0 : Rat))) = (fun _ => 0) := by
@@ -1110,77 +1110,77 @@ theorem ggm_securePRF_security {l : Nat} (G : PRG l l) (κ q : Nat) (hpos : 0 < 
       rw [hzero]; grind)
     D hD
   have h2 : ∀ (i : Fin κ),
-      advSigned evalOp ((ggmStepRed (Op := Op) G κ i).applyToAdv D) G.freshRealOracle (PRG.freshIdealOracle l l) =
+      signedAdvantage evalOp ((ggmStepRed (Op := Op) G κ i).applyToAdversary D) G.freshRealOracle (PRG.freshIdealOracle l l) =
       sumRat ((List.finRange q).map fun j =>
-        advSigned evalOp ((freshPRGStepRed (Op := Op) G q j).applyToAdv ((ggmStepRed (Op := Op) G κ i).applyToAdv D))
+        signedAdvantage evalOp ((freshPRGStepRed (Op := Op) G q j).applyToAdversary ((ggmStepRed (Op := Op) G κ i).applyToAdversary D))
           G.realOracle (PRG.idealOracle l l)) := by
     intro i
-    have hDᵢ : AdvQueryLe (.ofNat q) ((ggmStepRed (Op := Op) G κ i).applyToAdv D) :=
+    have hDᵢ : AdversaryQueryLe (.ofNat q) ((ggmStepRed (Op := Op) G κ i).applyToAdversary D) :=
       ggmStepRed_queryBound G κ i q D hD
     have hex := computationalSoundness_ind_exact (freshPRG_of_securePRG_proof (evalOp := evalOp) G q)
       (fun ℓ => Empty.elim ℓ)
       (by
         dsimp only [freshPRG_of_securePRG_proof, IndProof.longStep, compileInd,
-          IndReductionBundle.append, IndReductionBundle.pureLoss, IndReductionBundle.rcomp,
+          IndReductionBundle.append, IndReductionBundle.pureLoss, IndReductionBundle.precompose,
           IndReductionBundle.family, IndProof.ofObsEq, IndProof.ofObsEqBounded, IndProof.reductionTop]
         have hzero : sumRat ((List.finRange q).map fun _ => (0 : Rat) + ((0 : Rat) + (0 : Rat))) = 0 := by
           have hz : (fun _ : Fin q => (0 : Rat) + ((0 : Rat) + (0 : Rat))) = (fun _ => 0) := by
             funext _; grind
           rw [hz, sumRat_map_const]; grind
         rw [hzero]; grind)
-      ((ggmStepRed (Op := Op) G κ i).applyToAdv D) hDᵢ
+      ((ggmStepRed (Op := Op) G κ i).applyToAdversary D) hDᵢ
     dsimp only [IndReductionBundle.indSignedSum, freshPRG_of_securePRG_proof, IndProof.longStep,
-      compileInd, IndReductionBundle.append, IndReductionBundle.pureLoss, IndReductionBundle.rcomp,
+      compileInd, IndReductionBundle.append, IndReductionBundle.pureLoss, IndReductionBundle.precompose,
       IndReductionBundle.family, SecurePRGAssumptions, IndAssumptions.single, IndProof.ofObsEq,
       IndProof.ofObsEqBounded, IndProof.reductionTop] at hex
     simp only [List.map_cons, List.map_nil, sumRat_cons, sumRat_nil, ↓reduceDIte,
-      redFamilyWeightedAdv_append, redFamilyWeightedAdv_empty, redFamilyWeightedAdv_family,
-      redFamilyWeightedAdv_rcomp, redFamilyWeightedAdv_single, OrientedReduction.identity,
-      advSigned_oriented_false, advSigned_identity_applyToAdv] at hex
+      reductionFamilyWeightedAdvantage_append, reductionFamilyWeightedAdvantage_empty, reductionFamilyWeightedAdvantage_family,
+      reductionFamilyWeightedAdvantage_precompose, reductionFamilyWeightedAdvantage_single, OrientedReduction.identity,
+      signedAdvantage_oriented_false, signedAdvantage_identity_applyToAdversary] at hex
     have hsimp : sumRat ((List.finRange q).map fun j =>
-          0 + (advSigned evalOp ((freshPRGStepRed (Op := Op) G q j).applyToAdv
-            ((ggmStepRed (Op := Op) G κ i).applyToAdv D)) G.realOracle (PRG.idealOracle l l) + 0)) =
+          0 + (signedAdvantage evalOp ((freshPRGStepRed (Op := Op) G q j).applyToAdversary
+            ((ggmStepRed (Op := Op) G κ i).applyToAdversary D)) G.realOracle (PRG.idealOracle l l) + 0)) =
         sumRat ((List.finRange q).map fun j =>
-          advSigned evalOp ((freshPRGStepRed (Op := Op) G q j).applyToAdv
-            ((ggmStepRed (Op := Op) G κ i).applyToAdv D)) G.realOracle (PRG.idealOracle l l)) := by
+          signedAdvantage evalOp ((freshPRGStepRed (Op := Op) G q j).applyToAdversary
+            ((ggmStepRed (Op := Op) G κ i).applyToAdversary D)) G.realOracle (PRG.idealOracle l l)) := by
       apply sumRat_congr; intro j _; grind
     rw [hsimp] at hex
     grind
-  -- Combine `h1` and `h2` to show exact equality with `redFamilyWeightedAdv (ggm_prg_family G κ q)`!
-  have hEq : advSigned evalOp D (ggmPRF G κ).realOracle (PRF.randomFunctionOracle (BitVec κ) (BitVec l)) =
-      redFamilyWeightedAdv evalOp (ggm_prg_family (Op := Op) G κ q) D
+  -- Combine `h1` and `h2` to show exact equality with `reductionFamilyWeightedAdvantage (ggm_prg_family G κ q)`!
+  have hEq : signedAdvantage evalOp D (ggmPRF G κ).realOracle (PRF.randomFunctionOracle (BitVec κ) (BitVec l)) =
+      reductionFamilyWeightedAdvantage evalOp (ggm_prg_family (Op := Op) G κ q) D
         G.realOracle (PRG.idealOracle l l) := by
     dsimp only [IndReductionBundle.indSignedSum, ggm_from_freshPRG_proof, IndProof.longStep,
-      compileInd, IndReductionBundle.append, IndReductionBundle.pureLoss, IndReductionBundle.rcomp,
+      compileInd, IndReductionBundle.append, IndReductionBundle.pureLoss, IndReductionBundle.precompose,
       IndReductionBundle.family, IndAssumptions.single, IndProof.ofObsEq] at h1
     simp only [List.map_cons, List.map_nil, sumRat_cons, sumRat_nil, ↓reduceDIte,
-      redFamilyWeightedAdv_append, redFamilyWeightedAdv_empty, redFamilyWeightedAdv_family,
-      redFamilyWeightedAdv_rcomp, redFamilyWeightedAdv_single, OrientedReduction.identity,
-      advSigned_oriented_false, advSigned_identity_applyToAdv] at h1
-    have hL : advSigned evalOp D (ggmPRF G κ).realOracle (PRF.randomFunctionOracle (BitVec κ) (BitVec l)) =
+      reductionFamilyWeightedAdvantage_append, reductionFamilyWeightedAdvantage_empty, reductionFamilyWeightedAdvantage_family,
+      reductionFamilyWeightedAdvantage_precompose, reductionFamilyWeightedAdvantage_single, OrientedReduction.identity,
+      signedAdvantage_oriented_false, signedAdvantage_identity_applyToAdversary] at h1
+    have hL : signedAdvantage evalOp D (ggmPRF G κ).realOracle (PRF.randomFunctionOracle (BitVec κ) (BitVec l)) =
         sumRat ((List.finRange κ).map fun i =>
-          advSigned evalOp ((ggmStepRed (Op := Op) G κ i).applyToAdv D)
+          signedAdvantage evalOp ((ggmStepRed (Op := Op) G κ i).applyToAdversary D)
             G.freshRealOracle (PRG.freshIdealOracle l l)) := by
       have hsimp : sumRat ((List.finRange κ).map fun i =>
-            0 + (advSigned evalOp ((ggmStepRed (Op := Op) G κ i).applyToAdv D)
+            0 + (signedAdvantage evalOp ((ggmStepRed (Op := Op) G κ i).applyToAdversary D)
               G.freshRealOracle (PRG.freshIdealOracle l l) + 0)) =
           sumRat ((List.finRange κ).map fun i =>
-            advSigned evalOp ((ggmStepRed (Op := Op) G κ i).applyToAdv D)
+            signedAdvantage evalOp ((ggmStepRed (Op := Op) G κ i).applyToAdversary D)
               G.freshRealOracle (PRG.freshIdealOracle l l)) := by
         apply sumRat_congr; intro i _; grind
       rw [hsimp] at h1; grind
     rw [hL]
     unfold ggm_prg_family
-    rw [redFamilyWeightedAdv_family]
+    rw [reductionFamilyWeightedAdvantage_family]
     apply sumRat_congr; intro i _
-    rw [redFamilyWeightedAdv_rcomp, redFamilyWeightedAdv_family, h2 i]
+    rw [reductionFamilyWeightedAdvantage_precompose, reductionFamilyWeightedAdvantage_family, h2 i]
     apply sumRat_congr; intro j _
-    rw [redFamilyWeightedAdv_single, advSigned_oriented_false]
-  unfold advUnsigned
+    rw [reductionFamilyWeightedAdvantage_single, signedAdvantage_oriented_false]
+  unfold unsignedAdvantage
   rw [hEq]
   have hw : 0 < (ggm_prg_family (Op := Op) G κ q).weight := by
     rw [ggm_prg_family_weight]; exact hpos
-  have habs := redFamilyWeightedAdv_abs_combine evalOp (ggm_prg_family (Op := Op) G κ q) hw D
+  have habs := reductionFamilyWeightedAdvantage_abs_combine evalOp (ggm_prg_family (Op := Op) G κ q) hw D
     G.realOracle (PRG.idealOracle l l)
   rw [habs, ggm_prg_family_weight]
   exact Rat.le_refl

@@ -25,18 +25,18 @@ Lifts `ddh_elGamal_otuc_proof` automatically to ANY randomized B.4 printer `B` o
 ElGamal `OTUC-Pub` distinguishers, bounding BOTH expected unsigned advantage AND overall
 randomized advantage by the derived DDH printer! -/
 theorem b4_elGamal_printer_lifting (G : Type) [FiniteCyclicGroup G]
-    (B : Printer (AdvComp Op (pairSpec Unit G G (Option (G × G))) Bool))
+    (B : Printer (AdversaryComp Op (pairSpec Unit G G (Option (G × G))) Bool))
     (sizeR costR : Nat) :
-    let B_ddh : Printer (AdvComp Op (DDHSpec G) Bool) :=
-      B.mapReduction (ddh_elGamal_otuc_red (Op := Op) G).applyToAdv sizeR costR
+    let B_ddh : Printer (AdversaryComp Op (DDHSpec G) Bool) :=
+      B.mapReduction (ddh_elGamal_otuc_red (Op := Op) G).applyToAdversary sizeR costR
         (fun _ => True) (fun _ _ => trivial)
     B_ddh.sizeB = B.sizeB + sizeR ∧
     B_ddh.costB = B.costB + costR ∧
-    b4ExpectedUnsignedAdv evalOp B (elGamal G).otucPubReal (elGamal G).otucPubIdeal ≤
-      b4ExpectedUnsignedAdv evalOp B_ddh (ddhRealOracle G) (ddhIdealOracle G) := by
+    b4ExpectedUnsignedAdvantage evalOp B (elGamal G).otucPubReal (elGamal G).otucPubIdeal ≤
+      b4ExpectedUnsignedAdvantage evalOp B_ddh (ddhRealOracle G) (ddhIdealOracle G) := by
   intro B_ddh
   refine ⟨rfl, rfl, ?_⟩
-  unfold b4ExpectedUnsignedAdv
+  unfold b4ExpectedUnsignedAdvantage
   dsimp only [B_ddh, Printer.mapReduction]
   rw [Dist.expect_map]
   exact dist_expect_mono_support B.dist _ _ (fun D _ => ddh_elGamal_otuc_security G D)
@@ -49,26 +49,26 @@ theorem b4_etm_overall_lifting {Ke Km Msg Rand Cipher Tag : Type}
     [DecidableEq Cipher] [DecidableEq Tag]
     [ComputableSample Ke] [ComputableSample Km] [ComputableSample Rand]
     (E : SymEnc Ke Msg Rand Cipher) (M : MAC Km Cipher Tag)
-    (B : Printer (AdvComp Op (IndCcaSpec Msg (Cipher × Tag)) Bool)) :
+    (B : Printer (AdversaryComp Op (IndCcaSpec Msg (Cipher × Tag)) Bool)) :
     let R := compileInd (etm_indCca_proof (evalOp := evalOp) E M)
-    b4OverallAdv evalOp B
+    b4OverallAdvantage evalOp B
       ((encryptThenMac E M).indCcaOracle false)
       ((encryptThenMac E M).indCcaOracle true) ≤
       sumRat ((etmAssumptions E M).indices.map fun j =>
         if hw : 0 < (R.indReds j).weight then
           ((R.indReds j).weight : Rat) *
-            ((B.dist.map (R.indAttack j hw).applyToAdv).expect
-              (fun D' => advSigned evalOp D' ((etmAssumptions E M).left j) ((etmAssumptions E M).right j))).abs
+            ((B.dist.map (R.indAttack j hw).applyToAdversary).expect
+              (fun D' => signedAdvantage evalOp D' ((etmAssumptions E M).left j) ((etmAssumptions E M).right j))).abs
         else 0) +
       sumRat (WinAssumptions.empty.indices.map fun ℓ =>
         if hw : 0 < (R.winReds ℓ).weight then
           ((R.winReds ℓ).weight : Rat) *
-            (B.dist.map (R.winAttack ℓ hw).applyToAdv).expect
-              (fun A' => advWin evalOp A' (WinAssumptions.empty.game ℓ))
+            (B.dist.map (R.winAttack ℓ hw).applyToAdversary).expect
+              (fun A' => winProbability evalOp A' (WinAssumptions.empty.game ℓ))
         else 0) +
       R.statLoss :=
   b4_lift_ind_overall (etm_indCca_proof (evalOp := evalOp) E M) B
-    (fun D _ => Comp.QueryLe.top AdvI.isOracle D)
+    (fun D _ => Comp.QueryLe.top AdversaryEffect.isOracle D)
 
 end B4PrinterDemo
 

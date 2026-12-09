@@ -24,7 +24,7 @@ theorem OracleReduction.QueryBound.top {OpI I₁ I₂ : Type} {Op : OracleSpec O
     {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
     (r : OracleReduction Op O₁ O₂) (q_out : ENat) :
     r.QueryBound q_out .top :=
-  fun A _ => Comp.QueryLe.top AdvI.isOracle (r.applyToAdv A)
+  fun A _ => Comp.QueryLe.top AdversaryEffect.isOracle (r.applyToAdversary A)
 
 /-- Convenience wrapper for `IndProof.reduction` when the inner assumption is unbounded (`.top`). -/
 def IndProof.reductionTop {OpI IIdx WIdx I₁ I₂ : Type} {Op : OracleSpec OpI} {evalOp : OpEval Op}

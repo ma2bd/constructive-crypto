@@ -34,7 +34,7 @@ zero-`Classical.choice` programs:
   (axioms: `[]`).
 
 `hashThenPrfMac_eufcma_security` proves the exact bound
-`advWin A (EUF-CMA) ≤ adv(PRF) + Pr[hashMac_cr_red finds collision] + 1 / |Tag|`, and
+`winProbability A (EUF-CMA) ≤ adv(PRF) + Pr[hashMac_cr_red finds collision] + 1 / |Tag|`, and
 `hashThenPrfMac_winProof` packages the entire derivation natively as a 3-step `WinProof` tree!
 
 {docstring hashMac_prf_red}
@@ -88,14 +88,14 @@ Applies our generic B.4 printer-lifting theorems directly to real compiled proof
 Source: [`Main.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/Main.lean).
 
 Running `lake exe constructive_crypto_test` executes four end-to-end runtime verification suites
-using `AdvComp.exec` + `StdGen` and cross-checks exact rational distributions (`Dist.probBool`):
+using `AdversaryComp.exec` + `StdGen` and cross-checks exact rational distributions (`Dist.probBool`):
 
 * *ElGamal OTUC-Pub → DDH* over `AddCyclicGroup 6` (order 7): verifies 200/200 real DDH hits vs
   random DDH (~200/7) and exact rational advantage `6/7 = 6/7`.
 * *Length-Tripling PRG*: executes the 2-branch combined reduction on a concrete broken `PRG 2 2`
   and verifies the exact rational identity `adv(D, G₃) = 15/16 = 2 * adv(R(D), G)`.
 * *B.7 `E_k ∘ H` Fixed-Hash Collision Extraction*: runs `hashMac_cr_red` on a concrete colliding
-  forger for 6-bit→3-bit truncation hash `H`, verifying that `AdvComp.exec` extracts the actual
+  forger for 6-bit→3-bit truncation hash `H`, verifying that `AdversaryComp.exec` extracts the actual
   collision pair `(5, 13)` with `H(5) = H(13) = 5` at runtime.
 * *Composed ElGamal IND-CPA-Pub → DDH*: executes the `IndProof.subst`-composed 4-branch DDH
   distinguisher and verifies `advPub = 1 = 4 * advDDH`.

@@ -1,12 +1,12 @@
 import ConstructiveCrypto.Comp.Reduction
 
 /-!
-# Computable Reduction Families & Choice-Free Hybrid Combiners (`RedFamily`)
+# Computable Reduction Families & Choice-Free Hybrid Combiners (`ReductionFamily`)
 
 Replaces Hopscotch's `noncomputable` list-based `reduction_combiner_list` (which relied on
 `Classical.choice` and $O(\ell)$ runtime list flattening) with structured computable trees:
-- `RedFamily Op O₁ O₂`: indexed family of `OrientedReduction`s with computable selection.
-- `WinRedFamily Op O₁ O₂ Out₁ Out₂`: analogous indexed family of `WinReduction`s.
+- `ReductionFamily Op O₁ O₂`: indexed family of `OrientedReduction`s with computable selection.
+- `WinReductionFamily Op O₁ O₂ Out₁ Out₂`: analogous indexed family of `WinReduction`s.
 - **Zero `Classical.choice`**: when lifting branch `idx`'s query handler into the combined sigma
   state `(idx : Fin weight) × stateType idx`, the already-read state `st` serves as the fallback
   for the unreachable `idx' ≠ idx` branch.
@@ -15,43 +15,43 @@ Replaces Hopscotch's `noncomputable` list-based `reduction_combiner_list` (which
 namespace ConstructiveCrypto
 
 /-- Computable indexed family of oriented indistinguishability reductions targeting `O₁`. -/
-inductive RedFamily {OpI : Type} (Op : OracleSpec OpI) :
+inductive ReductionFamily {OpI : Type} (Op : OracleSpec OpI) :
     {I₁ I₂ : Type} → OracleSpec I₁ → OracleSpec I₂ → Type 1 where
   /-- Empty family (weight `0`). -/
   | empty {I₁ I₂ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} :
-      RedFamily Op O₁ O₂
+      ReductionFamily Op O₁ O₂
   /-- Singleton family wrapping one `OrientedReduction` (weight `1`). -/
   | single {I₁ I₂ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
-      (r : OrientedReduction Op O₁ O₂) : RedFamily Op O₁ O₂
+      (r : OrientedReduction Op O₁ O₂) : ReductionFamily Op O₁ O₂
   /-- Disjoint concatenation of two families (weight `f₁.weight + f₂.weight`). -/
   | append {I₁ I₂ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
-      (f₁ f₂ : RedFamily Op O₁ O₂) : RedFamily Op O₁ O₂
+      (f₁ f₂ : ReductionFamily Op O₁ O₂) : ReductionFamily Op O₁ O₂
   /-- Indexed family over `Fin n` (for arbitrary-depth hybrid arguments). -/
   | family {I₁ I₂ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
-      (n : Nat) (f : Fin n → RedFamily Op O₁ O₂) : RedFamily Op O₁ O₂
+      (n : Nat) (f : Fin n → ReductionFamily Op O₁ O₂) : ReductionFamily Op O₁ O₂
   /-- Negate the output orientation bit of every reduction in `f`. -/
   | flip {I₁ I₂ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
-      (f : RedFamily Op O₁ O₂) : RedFamily Op O₁ O₂
+      (f : ReductionFamily Op O₁ O₂) : ReductionFamily Op O₁ O₂
   /-- Pre-compose every reduction in `inner` with an outer `OracleReduction`. -/
-  | rcomp {I₁ I₂ I₃ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {O₃ : OracleSpec I₃}
-      (outer : OracleReduction Op O₂ O₃) (inner : RedFamily Op O₁ O₂) : RedFamily Op O₁ O₃
+  | precompose {I₁ I₂ I₃ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {O₃ : OracleSpec I₃}
+      (outer : OracleReduction Op O₂ O₃) (inner : ReductionFamily Op O₁ O₂) : ReductionFamily Op O₁ O₃
 
-namespace RedFamily
+namespace ReductionFamily
 
 /-- Sum of `Nat`s over `Fin n` (computable). -/
 def sumFinNat : (n : Nat) → (Fin n → Nat) → Nat
   | 0, _     => 0
   | n + 1, f => sumFinNat n (fun i => f i.castSucc) + f (Fin.last n)
 
-/-- Total integer weight (number of elementary reductions) in a `RedFamily`. -/
+/-- Total integer weight (number of elementary reductions) in a `ReductionFamily`. -/
 def weight {OpI I₁ I₂ : Type} {Op : OracleSpec OpI} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} :
-    RedFamily Op O₁ O₂ → Nat
+    ReductionFamily Op O₁ O₂ → Nat
   | .empty        => 0
   | .single _     => 1
   | .append f₁ f₂ => f₁.weight + f₂.weight
   | .family n f   => sumFinNat n (fun i => (f i).weight)
   | .flip f       => f.weight
-  | .rcomp _ f    => f.weight
+  | .precompose _ f    => f.weight
 
 /-- Locate which `(i : Fin n, j : Fin (g i))` corresponds to a flat index `idx < sumFinNat n g`. -/
 def splitFinNat : (n : Nat) → (g : Fin n → Nat) → (idx : Fin (sumFinNat n g)) →
@@ -199,9 +199,9 @@ theorem sumRat_family (n : Nat) (g : Fin n → Nat) (h : (i : Fin n) → Fin (g 
   dsimp only
   rw [splitFinNat_embedFinNat n g i j]
 
-/-- Select the `idx`-th elementary `OrientedReduction` from a `RedFamily` (100% computable). -/
+/-- Select the `idx`-th elementary `OrientedReduction` from a `ReductionFamily` (100% computable). -/
 def select {OpI I₁ I₂ : Type} {Op : OracleSpec OpI} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} :
-    (rf : RedFamily Op O₁ O₂) → Fin rf.weight → OrientedReduction Op O₁ O₂
+    (rf : ReductionFamily Op O₁ O₂) → Fin rf.weight → OrientedReduction Op O₁ O₂
   | .empty, idx => Fin.elim0 idx
   | .single r, _ => r
   | .append f₁ f₂, idx =>
@@ -213,29 +213,29 @@ def select {OpI I₁ I₂ : Type} {Op : OracleSpec OpI} {O₁ : OracleSpec I₁}
     let ⟨i, j⟩ := splitFinNat n (fun i => (f i).weight) idx
     (f i).select j
   | .flip f, idx => (f.select idx).negate
-  | .rcomp outer f, idx => (f.select idx).compOuter outer
+  | .precompose outer f, idx => (f.select idx).composeOuter outer
 
 /-- Sigma state for a combined reduction family: stores the sampled index and its branch state. -/
 abbrev CombinedState {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
     {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
-    (rf : RedFamily Op O₁ O₂) : Type :=
+    (rf : ReductionFamily Op O₁ O₂) : Type :=
   Σ idx : Fin rf.weight, (rf.select idx).red.stateType
 
-/-- **Choice-free computable combiner**: compiles any non-empty `RedFamily` into a single
+/-- **Choice-free computable combiner**: compiles any non-empty `ReductionFamily` into a single
 executable `WinReduction Op O₁ O₂ Bool Bool` that samples `idx ← uniformFin rf.weight` once at
 initialization and runs `(rf.select idx)` for all queries (applying `(rf.select idx).flip` at the end).
 Uses **zero `Classical.choice`**. -/
 def combine {OpI I₁ I₂ : Type} {Op : OracleSpec OpI} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
-    (rf : RedFamily Op O₁ O₂) (hw : 0 < rf.weight) :
+    (rf : ReductionFamily Op O₁ O₂) (hw : 0 < rf.weight) :
     WinReduction Op O₁ O₂ Bool Bool where
   red := {
     stateType := CombinedState rf
     initialState :=
-      Comp.call (AdvI.rand (RandOp.uniformFin rf.weight hw)) fun idx =>
+      Comp.call (AdversaryEffect.rand (RandOp.uniformFin rf.weight hw)) fun idx =>
         ((rf.select idx).red.initialState).bind fun st =>
           Comp.pure ⟨idx, st⟩
     queries q :=
-      Comp.call RedI.getState fun p =>
+      Comp.call ReductionEffect.getState fun p =>
         OracleReduction.mapState
           (fun s => (⟨p.1, s⟩ : CombinedState rf))
           (fun p' => if h : p'.1 = p.1 then h ▸ p'.2 else p.2)
@@ -244,15 +244,15 @@ def combine {OpI I₁ I₂ : Type} {Op : OracleSpec OpI} {O₁ : OracleSpec I₁
   finalize b st := Comp.pure (if (rf.select st.1).flip then !b else b)
 
 /-- Syntactic characterization of `combine`: applying `rf.combine hw` to a distinguisher `D`
-equals sampling `idx ← uniformFin rf.weight hw` up front and running `(rf.select idx).applyToAdv D`. -/
-theorem combine_applyToAdv_eq {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
+equals sampling `idx ← uniformFin rf.weight hw` up front and running `(rf.select idx).applyToAdversary D`. -/
+theorem combine_applyToAdversary_eq {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
     {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
-    (rf : RedFamily Op O₁ O₂) (hw : 0 < rf.weight) (D : AdvComp Op O₂ Bool) :
-    (rf.combine hw).applyToAdv D =
-      Comp.call (AdvI.rand (RandOp.uniformFin rf.weight hw)) (fun idx => (rf.select idx).applyToAdv D) := by
-  have hinner : ∀ (c : AdvComp Op O₂ Bool) (idx : Fin rf.weight) (st : (rf.select idx).red.stateType),
-      OracleReduction.lowerState ((rf.combine hw).red.liftAdv c) ⟨idx, st⟩ =
-      (OracleReduction.lowerState ((rf.select idx).red.liftAdv c) st).map
+    (rf : ReductionFamily Op O₁ O₂) (hw : 0 < rf.weight) (D : AdversaryComp Op O₂ Bool) :
+    (rf.combine hw).applyToAdversary D =
+      Comp.call (AdversaryEffect.rand (RandOp.uniformFin rf.weight hw)) (fun idx => (rf.select idx).applyToAdversary D) := by
+  have hinner : ∀ (c : AdversaryComp Op O₂ Bool) (idx : Fin rf.weight) (st : (rf.select idx).red.stateType),
+      OracleReduction.lowerState ((rf.combine hw).red.liftAdversary c) ⟨idx, st⟩ =
+      (OracleReduction.lowerState ((rf.select idx).red.liftAdversary c) st).map
         (fun p => (p.1, (⟨idx, p.2⟩ : CombinedState rf))) := by
     intro c
     induction c with
@@ -261,7 +261,7 @@ theorem combine_applyToAdv_eq {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
       intro idx st
       cases q with
       | oracle q₂ =>
-        simp only [OracleReduction.liftAdv, combine, Comp.call_bind,
+        simp only [OracleReduction.liftAdversary, combine, Comp.call_bind,
           OracleReduction.lowerState, OracleReduction.lowerState_bind]
         rw [OracleReduction.lowerState_mapState
           (fun s => (⟨idx, s⟩ : CombinedState rf))
@@ -272,79 +272,79 @@ theorem combine_applyToAdv_eq {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
         congr 1; funext p
         exact ih p.1 idx p.2
       | rand rd =>
-        simp only [OracleReduction.liftAdv, OracleReduction.lowerState, Comp.map_call]
+        simp only [OracleReduction.liftAdversary, OracleReduction.lowerState, Comp.map_call]
         congr 1; funext x; exact ih x idx st
       | op p =>
-        simp only [OracleReduction.liftAdv, OracleReduction.lowerState, Comp.map_call]
+        simp only [OracleReduction.liftAdversary, OracleReduction.lowerState, Comp.map_call]
         congr 1; funext y; exact ih y idx st
-  unfold WinReduction.applyToAdv OracleReduction.applyToAdvWithState
+  unfold WinReduction.applyToAdversary OracleReduction.applyToAdversaryWithState
   rw [Comp.bind_assoc]
-  change Comp.call (AdvI.rand (RandOp.uniformFin rf.weight hw)) (fun idx : Fin rf.weight =>
-      (((rf.select idx).red.initialState).bind fun st => (Comp.pure ⟨idx, st⟩ : AdvComp Op O₁ (CombinedState rf))).bind
-      (fun sr => (OracleReduction.lowerState ((rf.combine hw).red.liftAdv D) sr).bind
+  change Comp.call (AdversaryEffect.rand (RandOp.uniformFin rf.weight hw)) (fun idx : Fin rf.weight =>
+      (((rf.select idx).red.initialState).bind fun st => (Comp.pure ⟨idx, st⟩ : AdversaryComp Op O₁ (CombinedState rf))).bind
+      (fun sr => (OracleReduction.lowerState ((rf.combine hw).red.liftAdversary D) sr).bind
         fun p => Comp.pure (if (rf.select p.2.1).flip then !p.1 else p.1))) = _
   congr 1; funext idx
-  simp only [OrientedReduction.applyToAdv, OracleReduction.applyToAdv,
-    OracleReduction.applyToAdvWithState, Comp.map, Comp.bind_assoc, Comp.pure_bind]
+  simp only [OrientedReduction.applyToAdversary, OracleReduction.applyToAdversary,
+    OracleReduction.applyToAdversaryWithState, Comp.map, Comp.bind_assoc, Comp.pure_bind]
   congr 1; funext st
   rw [hinner D idx st]
-  exact Comp.bind_assoc (OracleReduction.lowerState ((rf.select idx).red.liftAdv D) st)
+  exact Comp.bind_assoc (OracleReduction.lowerState ((rf.select idx).red.liftAdversary D) st)
     (fun a => Comp.pure (a.1, (⟨idx, a.2⟩ : CombinedState rf)))
     (fun p => Comp.pure (if (rf.select p.2.1).flip then !p.1 else p.1))
 
-/-- Semantic consequence of `combine_applyToAdv_eq`: running `rf.combine hw` on `D`
-equals averaging `run ((rf.select idx).applyToAdv D) o` uniformly over `idx : Fin rf.weight`. -/
+/-- Semantic consequence of `combine_applyToAdversary_eq`: running `rf.combine hw` on `D`
+equals averaging `run ((rf.select idx).applyToAdversary D) o` uniformly over `idx : Fin rf.weight`. -/
 theorem combine_run_eq {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
     {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
-    (evalOp : OpEval Op) (rf : RedFamily Op O₁ O₂) (hw : 0 < rf.weight)
-    (D : AdvComp Op O₂ Bool) (o : OracleImpl O₁) :
-    AdvComp.run evalOp ((rf.combine hw).applyToAdv D) o =
+    (evalOp : OpEval Op) (rf : ReductionFamily Op O₁ O₂) (hw : 0 < rf.weight)
+    (D : AdversaryComp Op O₂ Bool) (o : OracleImpl O₁) :
+    AdversaryComp.run evalOp ((rf.combine hw).applyToAdversary D) o =
       (Dist.uniformFin rf.weight hw).bind fun idx =>
-        AdvComp.run evalOp ((rf.select idx).applyToAdv D) o := by
-  rw [combine_applyToAdv_eq]
-  simp only [AdvComp.run, AdvComp.runWithState, ← OracleReduction.evalAdvState_eq_simulate,
-    OracleReduction.evalAdvState, RandSpec.toDist, Dist.map_bind]
+        AdversaryComp.run evalOp ((rf.select idx).applyToAdversary D) o := by
+  rw [combine_applyToAdversary_eq]
+  simp only [AdversaryComp.run, AdversaryComp.runWithState, ← OracleReduction.evalAdversaryState_eq_simulate,
+    OracleReduction.evalAdversaryState, RandSpec.toDist, Dist.map_bind]
   exact Dist.bind_comm o.initialState (Dist.uniformFin rf.weight hw)
-    (fun s₀ idx => (OracleReduction.evalAdvState evalOp o.queries ((rf.select idx).applyToAdv D) s₀).map Prod.fst)
+    (fun s₀ idx => (OracleReduction.evalAdversaryState evalOp o.queries ((rf.select idx).applyToAdversary D) s₀).map Prod.fst)
 
-end RedFamily
+end ReductionFamily
 
 /-- Computable indexed family of `WinReduction`s targeting a winning game `(O₁, Out₁)`. -/
-inductive WinRedFamily {OpI : Type} (Op : OracleSpec OpI) :
+inductive WinReductionFamily {OpI : Type} (Op : OracleSpec OpI) :
     {I₁ I₂ : Type} → OracleSpec I₁ → OracleSpec I₂ → Type → Type → Type 1 where
   /-- Empty winning-reduction family (weight `0`). -/
   | empty {I₁ I₂ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {Out₁ Out₂ : Type} :
-      WinRedFamily Op O₁ O₂ Out₁ Out₂
+      WinReductionFamily Op O₁ O₂ Out₁ Out₂
   /-- Singleton family wrapping one `WinReduction` (weight `1`). -/
   | single {I₁ I₂ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {Out₁ Out₂ : Type}
-      (r : WinReduction Op O₁ O₂ Out₁ Out₂) : WinRedFamily Op O₁ O₂ Out₁ Out₂
+      (r : WinReduction Op O₁ O₂ Out₁ Out₂) : WinReductionFamily Op O₁ O₂ Out₁ Out₂
   /-- Disjoint concatenation of two winning-reduction families. -/
   | append {I₁ I₂ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {Out₁ Out₂ : Type}
-      (f₁ f₂ : WinRedFamily Op O₁ O₂ Out₁ Out₂) : WinRedFamily Op O₁ O₂ Out₁ Out₂
+      (f₁ f₂ : WinReductionFamily Op O₁ O₂ Out₁ Out₂) : WinReductionFamily Op O₁ O₂ Out₁ Out₂
   /-- Indexed family over `Fin n` (for hybrid winning-game extractions). -/
   | family {I₁ I₂ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {Out₁ Out₂ : Type}
-      (n : Nat) (f : Fin n → WinRedFamily Op O₁ O₂ Out₁ Out₂) : WinRedFamily Op O₁ O₂ Out₁ Out₂
+      (n : Nat) (f : Fin n → WinReductionFamily Op O₁ O₂ Out₁ Out₂) : WinReductionFamily Op O₁ O₂ Out₁ Out₂
   /-- Pre-compose every `WinReduction` in `inner` with an outer `OracleReduction`. -/
-  | rcomp {I₁ I₂ I₃ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {O₃ : OracleSpec I₃}
+  | precompose {I₁ I₂ I₃ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {O₃ : OracleSpec I₃}
       {Out₁ Out₂ : Type}
-      (outer : OracleReduction Op O₂ O₃) (inner : WinRedFamily Op O₁ O₂ Out₁ Out₂) :
-      WinRedFamily Op O₁ O₃ Out₁ Out₂
+      (outer : OracleReduction Op O₂ O₃) (inner : WinReductionFamily Op O₁ O₂ Out₁ Out₂) :
+      WinReductionFamily Op O₁ O₃ Out₁ Out₂
 
-namespace WinRedFamily
+namespace WinReductionFamily
 
-/-- Total integer weight (number of elementary `WinReduction`s) in a `WinRedFamily`. -/
+/-- Total integer weight (number of elementary `WinReduction`s) in a `WinReductionFamily`. -/
 def weight {OpI I₁ I₂ : Type} {Op : OracleSpec OpI} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
-    {Out₁ Out₂ : Type} : WinRedFamily Op O₁ O₂ Out₁ Out₂ → Nat
+    {Out₁ Out₂ : Type} : WinReductionFamily Op O₁ O₂ Out₁ Out₂ → Nat
   | .empty        => 0
   | .single _     => 1
   | .append f₁ f₂ => f₁.weight + f₂.weight
-  | .family n f   => RedFamily.sumFinNat n (fun i => (f i).weight)
-  | .rcomp _ f    => f.weight
+  | .family n f   => ReductionFamily.sumFinNat n (fun i => (f i).weight)
+  | .precompose _ f    => f.weight
 
-/-- Select the `idx`-th elementary `WinReduction` from a `WinRedFamily` (100% computable). -/
+/-- Select the `idx`-th elementary `WinReduction` from a `WinReductionFamily` (100% computable). -/
 def select {OpI I₁ I₂ : Type} {Op : OracleSpec OpI} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
     {Out₁ Out₂ : Type} :
-    (wf : WinRedFamily Op O₁ O₂ Out₁ Out₂) → Fin wf.weight → WinReduction Op O₁ O₂ Out₁ Out₂
+    (wf : WinReductionFamily Op O₁ O₂ Out₁ Out₂) → Fin wf.weight → WinReduction Op O₁ O₂ Out₁ Out₂
   | .empty, idx => Fin.elim0 idx
   | .single r, _ => r
   | .append f₁ f₂, idx =>
@@ -353,30 +353,30 @@ def select {OpI I₁ I₂ : Type} {Op : OracleSpec OpI} {O₁ : OracleSpec I₁}
     else
       f₂.select ⟨idx.val - f₁.weight, by have := idx.isLt; simp only [weight] at this; omega⟩
   | .family n f, idx =>
-    let ⟨i, j⟩ := RedFamily.splitFinNat n (fun i => (f i).weight) idx
+    let ⟨i, j⟩ := ReductionFamily.splitFinNat n (fun i => (f i).weight) idx
     (f i).select j
-  | .rcomp outer f, idx => (f.select idx).compOuter outer
+  | .precompose outer f, idx => (f.select idx).composeOuter outer
 
 /-- Sigma state for a combined winning reduction family. -/
 abbrev CombinedState {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
     {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {Out₁ Out₂ : Type}
-    (wf : WinRedFamily Op O₁ O₂ Out₁ Out₂) : Type :=
+    (wf : WinReductionFamily Op O₁ O₂ Out₁ Out₂) : Type :=
   Σ idx : Fin wf.weight, (wf.select idx).red.stateType
 
-/-- **Choice-free computable combiner** for `WinRedFamily`: samples `idx ← uniformFin wf.weight`
+/-- **Choice-free computable combiner** for `WinReductionFamily`: samples `idx ← uniformFin wf.weight`
 once at initialization and runs `(wf.select idx)` through finalization. Zero `Classical.choice`. -/
 def combine {OpI I₁ I₂ : Type} {Op : OracleSpec OpI} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
     {Out₁ Out₂ : Type}
-    (wf : WinRedFamily Op O₁ O₂ Out₁ Out₂) (hw : 0 < wf.weight) :
+    (wf : WinReductionFamily Op O₁ O₂ Out₁ Out₂) (hw : 0 < wf.weight) :
     WinReduction Op O₁ O₂ Out₁ Out₂ where
   red := {
     stateType := CombinedState wf
     initialState :=
-      Comp.call (AdvI.rand (RandOp.uniformFin wf.weight hw)) fun idx =>
+      Comp.call (AdversaryEffect.rand (RandOp.uniformFin wf.weight hw)) fun idx =>
         ((wf.select idx).red.initialState).bind fun st =>
           Comp.pure ⟨idx, st⟩
     queries q :=
-      Comp.call RedI.getState fun p =>
+      Comp.call ReductionEffect.getState fun p =>
         OracleReduction.mapState
           (fun s => (⟨p.1, s⟩ : CombinedState wf))
           (fun p' => if h : p'.1 = p.1 then h ▸ p'.2 else p.2)
@@ -384,15 +384,15 @@ def combine {OpI I₁ I₂ : Type} {Op : OracleSpec OpI} {O₁ : OracleSpec I₁
   }
   finalize out₂ st := (wf.select st.1).finalize out₂ st.2
 
-/-- Syntactic characterization of `WinRedFamily.combine`. -/
-theorem combine_applyToAdv_eq {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
+/-- Syntactic characterization of `WinReductionFamily.combine`. -/
+theorem combine_applyToAdversary_eq {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
     {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {Out₁ Out₂ : Type}
-    (wf : WinRedFamily Op O₁ O₂ Out₁ Out₂) (hw : 0 < wf.weight) (A : AdvComp Op O₂ Out₂) :
-    (wf.combine hw).applyToAdv A =
-      Comp.call (AdvI.rand (RandOp.uniformFin wf.weight hw)) (fun idx => (wf.select idx).applyToAdv A) := by
-  have hinner : ∀ (c : AdvComp Op O₂ Out₂) (idx : Fin wf.weight) (st : (wf.select idx).red.stateType),
-      OracleReduction.lowerState ((wf.combine hw).red.liftAdv c) ⟨idx, st⟩ =
-      (OracleReduction.lowerState ((wf.select idx).red.liftAdv c) st).map
+    (wf : WinReductionFamily Op O₁ O₂ Out₁ Out₂) (hw : 0 < wf.weight) (A : AdversaryComp Op O₂ Out₂) :
+    (wf.combine hw).applyToAdversary A =
+      Comp.call (AdversaryEffect.rand (RandOp.uniformFin wf.weight hw)) (fun idx => (wf.select idx).applyToAdversary A) := by
+  have hinner : ∀ (c : AdversaryComp Op O₂ Out₂) (idx : Fin wf.weight) (st : (wf.select idx).red.stateType),
+      OracleReduction.lowerState ((wf.combine hw).red.liftAdversary c) ⟨idx, st⟩ =
+      (OracleReduction.lowerState ((wf.select idx).red.liftAdversary c) st).map
         (fun p => (p.1, (⟨idx, p.2⟩ : CombinedState wf))) := by
     intro c
     induction c with
@@ -401,7 +401,7 @@ theorem combine_applyToAdv_eq {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
       intro idx st
       cases q with
       | oracle q₂ =>
-        simp only [OracleReduction.liftAdv, combine, Comp.call_bind,
+        simp only [OracleReduction.liftAdversary, combine, Comp.call_bind,
           OracleReduction.lowerState, OracleReduction.lowerState_bind]
         rw [OracleReduction.lowerState_mapState
           (fun s => (⟨idx, s⟩ : CombinedState wf))
@@ -412,40 +412,40 @@ theorem combine_applyToAdv_eq {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
         congr 1; funext p
         exact ih p.1 idx p.2
       | rand rd =>
-        simp only [OracleReduction.liftAdv, OracleReduction.lowerState, Comp.map_call]
+        simp only [OracleReduction.liftAdversary, OracleReduction.lowerState, Comp.map_call]
         congr 1; funext x; exact ih x idx st
       | op p =>
-        simp only [OracleReduction.liftAdv, OracleReduction.lowerState, Comp.map_call]
+        simp only [OracleReduction.liftAdversary, OracleReduction.lowerState, Comp.map_call]
         congr 1; funext y; exact ih y idx st
-  unfold WinReduction.applyToAdv OracleReduction.applyToAdvWithState
+  unfold WinReduction.applyToAdversary OracleReduction.applyToAdversaryWithState
   rw [Comp.bind_assoc]
-  change Comp.call (AdvI.rand (RandOp.uniformFin wf.weight hw)) (fun idx : Fin wf.weight =>
-      (((wf.select idx).red.initialState).bind fun st => (Comp.pure ⟨idx, st⟩ : AdvComp Op O₁ (CombinedState wf))).bind
-      (fun sr => (OracleReduction.lowerState ((wf.combine hw).red.liftAdv A) sr).bind
+  change Comp.call (AdversaryEffect.rand (RandOp.uniformFin wf.weight hw)) (fun idx : Fin wf.weight =>
+      (((wf.select idx).red.initialState).bind fun st => (Comp.pure ⟨idx, st⟩ : AdversaryComp Op O₁ (CombinedState wf))).bind
+      (fun sr => (OracleReduction.lowerState ((wf.combine hw).red.liftAdversary A) sr).bind
         fun p => (wf.select p.2.1).finalize p.1 p.2.2)) = _
   congr 1; funext idx
   simp only [Comp.bind_assoc, Comp.pure_bind]
   congr 1; funext st
   rw [hinner A idx st]
-  exact Comp.bind_assoc (OracleReduction.lowerState ((wf.select idx).red.liftAdv A) st)
+  exact Comp.bind_assoc (OracleReduction.lowerState ((wf.select idx).red.liftAdversary A) st)
     (fun a => Comp.pure (a.1, (⟨idx, a.2⟩ : CombinedState wf)))
     (fun p => (wf.select p.2.1).finalize p.1 p.2.2)
 
-/-- Semantic consequence of `WinRedFamily.combine`: joint `(out, finalState)` distribution
+/-- Semantic consequence of `WinReductionFamily.combine`: joint `(out, finalState)` distribution
 equals uniform average over `idx : Fin wf.weight`. -/
 theorem combine_runWithState_eq {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
     {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {Out₁ Out₂ : Type}
-    (evalOp : OpEval Op) (wf : WinRedFamily Op O₁ O₂ Out₁ Out₂) (hw : 0 < wf.weight)
-    (A : AdvComp Op O₂ Out₂) (o : OracleImpl O₁) :
-    AdvComp.runWithState evalOp ((wf.combine hw).applyToAdv A) o =
+    (evalOp : OpEval Op) (wf : WinReductionFamily Op O₁ O₂ Out₁ Out₂) (hw : 0 < wf.weight)
+    (A : AdversaryComp Op O₂ Out₂) (o : OracleImpl O₁) :
+    AdversaryComp.runWithState evalOp ((wf.combine hw).applyToAdversary A) o =
       (Dist.uniformFin wf.weight hw).bind fun idx =>
-        AdvComp.runWithState evalOp ((wf.select idx).applyToAdv A) o := by
-  rw [combine_applyToAdv_eq]
-  simp only [AdvComp.runWithState, ← OracleReduction.evalAdvState_eq_simulate,
-    OracleReduction.evalAdvState, RandSpec.toDist]
+        AdversaryComp.runWithState evalOp ((wf.select idx).applyToAdversary A) o := by
+  rw [combine_applyToAdversary_eq]
+  simp only [AdversaryComp.runWithState, ← OracleReduction.evalAdversaryState_eq_simulate,
+    OracleReduction.evalAdversaryState, RandSpec.toDist]
   exact Dist.bind_comm o.initialState (Dist.uniformFin wf.weight hw)
-    (fun s₀ idx => OracleReduction.evalAdvState evalOp o.queries ((wf.select idx).applyToAdv A) s₀)
+    (fun s₀ idx => OracleReduction.evalAdversaryState evalOp o.queries ((wf.select idx).applyToAdversary A) s₀)
 
-end WinRedFamily
+end WinReductionFamily
 
 end ConstructiveCrypto

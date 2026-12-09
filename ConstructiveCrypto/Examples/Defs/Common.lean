@@ -1,11 +1,11 @@
 import ConstructiveCrypto.Tactic.GameHopping
 
 /-!
-# Common Oracle-Specification & Reduction Helpers for Case Studies
+# Common Oracle-Specification & Evaluation Helpers for Case Studies
 
-Provides lightweight syntactic builders (`sampleAdv`, `sampleRed`, `queryAdv`, `queryRed`,
-`getRed`, `setRed`), their `evalAdvState`/`evalRed` simplification lemmas, and standard
-1-oracle (`singleSpec`) and 2-oracle (`pairSpec`) specifications.
+Provides semantic evaluation simplification lemmas for `AdversaryComp`/`ReductionComp` builders,
+standard 1-oracle (`singleSpec`) and 2-oracle (`pairSpec`) specifications, and `BitVec` splitting
+helpers.
 -/
 
 namespace ConstructiveCrypto
@@ -18,109 +18,66 @@ abbrev pairSpec (Q₁ R₁ Q₂ R₂ : Type) : OracleSpec (Q₁ ⊕ Q₂)
   | .inl _ => R₁
   | .inr _ => R₂
 
-/-- Sample uniformly from any `ComputableSample α` inside `AdvComp`. -/
-def sampleAdv {OpI I : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
-    (α : Type) [s : ComputableSample α] : AdvComp Op O α :=
-  Comp.call (.rand (.uniformFin s.card s.card_pos)) (fun i => Comp.pure (s.decode i))
-
-/-- Sample uniformly from any `ComputableSample α` inside `RedComp`. -/
-def sampleRed {OpI I S : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
-    (α : Type) [s : ComputableSample α] : RedComp Op O S α :=
-  Comp.call (.rand (.uniformFin s.card s.card_pos)) (fun i => Comp.pure (s.decode i))
-
-/-- Query the inner oracle `q` inside `AdvComp`. -/
-def queryAdv {OpI I : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
-    (q : I) : AdvComp Op O (O q) :=
-  Comp.call (.oracle q) Comp.pure
-
-/-- Query the inner oracle `q` inside `RedComp`. -/
-def queryRed {OpI I S : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
-    (q : I) : RedComp Op O S (O q) :=
-  Comp.call (.oracle q) Comp.pure
-
-/-- Read the reduction's local state inside `RedComp`. -/
-def getRed {OpI I S : Type} {Op : OracleSpec OpI} {O : OracleSpec I} : RedComp Op O S S :=
-  Comp.call .getState Comp.pure
-
-/-- Overwrite the reduction's local state inside `RedComp`. -/
-def setRed {OpI I S : Type} {Op : OracleSpec OpI} {O : OracleSpec I} (s : S) : RedComp Op O S Unit :=
-  Comp.call (.setState s) Comp.pure
-
-/-- Build a stateless `OracleReduction` (state type `Unit`, pure initial state). -/
-def statelessRed {OpI I₁ I₂ : Type} (Op : OracleSpec OpI)
-    (O₁ : OracleSpec I₁) (O₂ : OracleSpec I₂)
-    (queries : (q : I₂) → RedComp Op O₁ Unit (O₂ q)) : OracleReduction Op O₁ O₂ where
-  stateType := Unit
-  initialState := Comp.pure ()
-  queries := queries
-
-/-- Build a stateless `OracleImpl` (state type `Unit`, pure initial state). -/
-def statelessImpl {I : Type} (O : OracleSpec I)
-    (queries : (q : I) → Dist (O q)) : OracleImpl O where
-  stateType := Unit
-  initialState := Dist.pure ()
-  queries q _ := (queries q).map (fun r => (r, ()))
-
 /-! ### Semantic Evaluation Lemmas for Builders -/
 
-@[simp] theorem evalAdvState_sampleAdv {OpI I : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
-    (evalOp : OpEval Op) {So : Type} (qo : (q : I) → RState So (O q))
+@[simp] theorem evalAdversaryState_sample {OpI I : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
+    (evalOp : OpEval Op) {So : Type} (qo : (q : I) → RandState So (O q))
     (α : Type) [s : ComputableSample α] (so : So) :
-    OracleReduction.evalAdvState evalOp qo (sampleAdv (Op := Op) (O := O) α) so =
+    OracleReduction.evalAdversaryState evalOp qo (AdversaryComp.sample (Op := Op) (O := O) α) so =
     (ComputableSample.uniformDist α).map (fun a => (a, so)) := by
-  simp only [sampleAdv, OracleReduction.evalAdvState, RandSpec.toDist,
+  simp only [AdversaryComp.sample, OracleReduction.evalAdversaryState, RandSpec.toDist,
     ComputableSample.uniformDist, Dist.map_map]
   rfl
 
-@[simp] theorem evalAdvState_queryAdv {OpI I : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
-    (evalOp : OpEval Op) {So : Type} (qo : (q : I) → RState So (O q))
+@[simp] theorem evalAdversaryState_query {OpI I : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
+    (evalOp : OpEval Op) {So : Type} (qo : (q : I) → RandState So (O q))
     (q : I) (so : So) :
-    OracleReduction.evalAdvState evalOp qo (queryAdv (Op := Op) (O := O) q) so = qo q so := by
-  simp only [queryAdv, OracleReduction.evalAdvState]
+    OracleReduction.evalAdversaryState evalOp qo (AdversaryComp.query (Op := Op) (O := O) q) so = qo q so := by
+  simp only [AdversaryComp.query, Comp.query, OracleReduction.evalAdversaryState]
   exact Dist.bind_pure (qo q so)
 
-@[simp] theorem evalRed_sampleRed {OpI I Sr So : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
-    (evalOp : OpEval Op) (qo : (q : I) → RState So (O q))
+@[simp] theorem evalReduction_sample {OpI I Sr So : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
+    (evalOp : OpEval Op) (qo : (q : I) → RandState So (O q))
     (α : Type) [s : ComputableSample α] (st : Sr × So) :
-    OracleReduction.evalRed evalOp qo (sampleRed (Op := Op) (O := O) (S := Sr) α) st =
+    OracleReduction.evalReduction evalOp qo (ReductionComp.sample (Op := Op) (O := O) (S := Sr) α) st =
     (ComputableSample.uniformDist α).map (fun a => (a, st)) := by
-  simp only [sampleRed, OracleReduction.evalRed, RandSpec.toDist,
+  simp only [ReductionComp.sample, OracleReduction.evalReduction, RandSpec.toDist,
     ComputableSample.uniformDist, Dist.map_map]
   rfl
 
-@[simp] theorem evalRed_queryRed {OpI I Sr So : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
-    (evalOp : OpEval Op) (qo : (q : I) → RState So (O q))
+@[simp] theorem evalReduction_query {OpI I Sr So : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
+    (evalOp : OpEval Op) (qo : (q : I) → RandState So (O q))
     (q : I) (st : Sr × So) :
-    OracleReduction.evalRed evalOp qo (queryRed (Op := Op) (O := O) (S := Sr) q) st =
+    OracleReduction.evalReduction evalOp qo (ReductionComp.query (Op := Op) (O := O) (S := Sr) q) st =
     (qo q st.2).map (fun p => (p.1, (st.1, p.2))) := rfl
 
-@[simp] theorem evalRed_getRed {OpI I Sr So : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
-    (evalOp : OpEval Op) (qo : (q : I) → RState So (O q)) (st : Sr × So) :
-    OracleReduction.evalRed evalOp qo (getRed (Op := Op) (O := O) (S := Sr)) st =
+@[simp] theorem evalReduction_get {OpI I Sr So : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
+    (evalOp : OpEval Op) (qo : (q : I) → RandState So (O q)) (st : Sr × So) :
+    OracleReduction.evalReduction evalOp qo (ReductionComp.get (Op := Op) (O := O) (S := Sr)) st =
     Dist.pure (st.1, st) := rfl
 
-@[simp] theorem evalRed_setRed {OpI I Sr So : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
-    (evalOp : OpEval Op) (qo : (q : I) → RState So (O q)) (sr' : Sr) (st : Sr × So) :
-    OracleReduction.evalRed evalOp qo (setRed (Op := Op) (O := O) (S := Sr) sr') st =
+@[simp] theorem evalReduction_set {OpI I Sr So : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
+    (evalOp : OpEval Op) (qo : (q : I) → RandState So (O q)) (sr' : Sr) (st : Sr × So) :
+    OracleReduction.evalReduction evalOp qo (ReductionComp.set (Op := Op) (O := O) (S := Sr) sr') st =
     Dist.pure ((), (sr', st.2)) := rfl
 
-/-- Evaluating a `Comp.bind` inside `evalRed`. -/
-theorem evalRed_bind {OpI I Sr So α β : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
-    (evalOp : OpEval Op) (qo : (q : I) → RState So (O q))
-    (a : RedComp Op O Sr α) (f : α → RedComp Op O Sr β) (st : Sr × So) :
-    OracleReduction.evalRed evalOp qo (a.bind f) st =
-    (OracleReduction.evalRed evalOp qo a st).bind (fun p =>
-      OracleReduction.evalRed evalOp qo (f p.1) p.2) := by
+/-- Evaluating a `Comp.bind` inside `evalReduction`. -/
+theorem evalReduction_bind {OpI I Sr So α β : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
+    (evalOp : OpEval Op) (qo : (q : I) → RandState So (O q))
+    (a : ReductionComp Op O Sr α) (f : α → ReductionComp Op O Sr β) (st : Sr × So) :
+    OracleReduction.evalReduction evalOp qo (a.bind f) st =
+    (OracleReduction.evalReduction evalOp qo a st).bind (fun p =>
+      OracleReduction.evalReduction evalOp qo (f p.1) p.2) := by
   induction a generalizing st with
   | pure x => rfl
   | call i k ih =>
     cases i with
     | oracle q =>
-      simp only [Comp.call_bind, OracleReduction.evalRed, Dist.bind_assoc]
+      simp only [Comp.call_bind, OracleReduction.evalReduction, Dist.bind_assoc]
       apply congrArg (Dist.bind (qo q st.2))
       funext p; exact ih p.1 (st.1, p.2)
     | rand rd =>
-      simp only [Comp.call_bind, OracleReduction.evalRed, Dist.bind_assoc]
+      simp only [Comp.call_bind, OracleReduction.evalReduction, Dist.bind_assoc]
       apply congrArg (Dist.bind (RandSpec.toDist rd))
       funext x; exact ih x st
     | op p => exact ih (evalOp p) st
@@ -173,13 +130,13 @@ theorem uniformBitVec_map_split (m n : Nat) :
   funext b
   exact bitVecSplit_append a b
 
-@[simp] theorem evalAdvState_pure {OpI I : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
-    (evalOp : OpEval Op) {So α : Type} (qo : (q : I) → RState So (O q)) (a : α) (so : So) :
-    OracleReduction.evalAdvState evalOp qo (Comp.pure a) so = Dist.pure (a, so) := rfl
+@[simp] theorem evalAdversaryState_pure {OpI I : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
+    (evalOp : OpEval Op) {So α : Type} (qo : (q : I) → RandState So (O q)) (a : α) (so : So) :
+    OracleReduction.evalAdversaryState evalOp qo (Comp.pure a) so = Dist.pure (a, so) := rfl
 
-@[simp] theorem evalRed_pure {OpI I Sr So α : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
-    (evalOp : OpEval Op) (qo : (q : I) → RState So (O q)) (a : α) (st : Sr × So) :
-    OracleReduction.evalRed evalOp qo (Comp.pure a) st = Dist.pure (a, st) := rfl
+@[simp] theorem evalReduction_pure {OpI I Sr So α : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
+    (evalOp : OpEval Op) (qo : (q : I) → RandState So (O q)) (a : α) (st : Sr × So) :
+    OracleReduction.evalReduction evalOp qo (Comp.pure a) st = Dist.pure (a, st) := rfl
 
 @[simp] theorem mapSecond_apply {α S₁ S₂ : Type} (f : S₁ → S₂) (a : α) (s : S₁) :
     mapSecond f (a, s) = (a, f s) := rfl
@@ -196,72 +153,72 @@ theorem dist_bind_map_comm {α β γ : Type} (d₁ : Dist α) (d₂ : Dist β) (
   Dist.bind_comm d₁ d₂ (fun a b => Dist.pure (f a b))
 
 /-- `OracleReduction.identity` preserves signed distinguishing advantage. -/
-theorem advSigned_identity_applyToAdv {OpI I : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
-    (evalOp : OpEval Op) (D : AdvComp Op O Bool) (o₁ o₂ : OracleImpl O) :
-    advSigned evalOp ((OracleReduction.identity Op O).applyToAdv D) o₁ o₂ =
-    advSigned evalOp D o₁ o₂ := by
-  unfold advSigned
-  rw [OracleReduction.applyToAdv_identity_run, OracleReduction.applyToAdv_identity_run]
+theorem signedAdvantage_identity_applyToAdversary {OpI I : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
+    (evalOp : OpEval Op) (D : AdversaryComp Op O Bool) (o₁ o₂ : OracleImpl O) :
+    signedAdvantage evalOp ((OracleReduction.identity Op O).applyToAdversary D) o₁ o₂ =
+    signedAdvantage evalOp D o₁ o₂ := by
+  unfold signedAdvantage
+  rw [OracleReduction.applyToAdversary_identity_run, OracleReduction.applyToAdversary_identity_run]
 
 /-- `winSum` over `WinAssumptions.empty` is always `0`. -/
 theorem IndReductionBundle.winSum_empty {OpI IIdx I : Type} {Op : OracleSpec OpI}
     {IndAs : IndAssumptions IIdx} {O : OracleSpec I}
     (evalOp : OpEval Op) (B : IndReductionBundle Op IndAs WinAssumptions.empty O)
-    (D : AdvComp Op O Bool) :
+    (D : AdversaryComp Op O Bool) :
     B.winSum evalOp D = 0 := rfl
 
-/-- `identity.comp r` has identical distinguishing advantage to `r`. -/
-theorem advSigned_identity_comp {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
+/-- `identity.compose r` has identical distinguishing advantage to `r`. -/
+theorem signedAdvantage_identity_compose {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
     {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
     (evalOp : OpEval Op) (r : OracleReduction Op O₁ O₂)
-    (D : AdvComp Op O₂ Bool) (o₁ o₂ : OracleImpl O₁) :
-    advSigned evalOp (((OracleReduction.identity Op O₁).comp r).applyToAdv D) o₁ o₂ =
-    advSigned evalOp (r.applyToAdv D) o₁ o₂ := by
-  unfold advSigned
-  rw [OracleReduction.applyToAdv_comp, OracleReduction.applyToAdv_identity_run,
-      OracleReduction.applyToAdv_identity_run]
+    (D : AdversaryComp Op O₂ Bool) (o₁ o₂ : OracleImpl O₁) :
+    signedAdvantage evalOp (((OracleReduction.identity Op O₁).compose r).applyToAdversary D) o₁ o₂ =
+    signedAdvantage evalOp (r.applyToAdversary D) o₁ o₂ := by
+  unfold signedAdvantage
+  rw [OracleReduction.applyToAdversary_compose, OracleReduction.applyToAdversary_identity_run,
+      OracleReduction.applyToAdversary_identity_run]
 
-/-- Absolute value of `redFamilyWeightedAdv` equals `weight * advUnsigned` of the combined attack! -/
-theorem redFamilyWeightedAdv_abs_combine {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
+/-- Absolute value of `reductionFamilyWeightedAdvantage` equals `weight * unsignedAdvantage` of the combined attack! -/
+theorem reductionFamilyWeightedAdvantage_abs_combine {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
     {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
-    (evalOp : OpEval Op) (rf : RedFamily Op O₁ O₂) (hw : 0 < rf.weight)
-    (D : AdvComp Op O₂ Bool) (o₁ o₂ : OracleImpl O₁) :
-    (redFamilyWeightedAdv evalOp rf D o₁ o₂).abs =
-    (rf.weight : Rat) * advUnsigned evalOp ((rf.combine hw).applyToAdv D) o₁ o₂ := by
-  unfold redFamilyWeightedAdv
+    (evalOp : OpEval Op) (rf : ReductionFamily Op O₁ O₂) (hw : 0 < rf.weight)
+    (D : AdversaryComp Op O₂ Bool) (o₁ o₂ : OracleImpl O₁) :
+    (reductionFamilyWeightedAdvantage evalOp rf D o₁ o₂).abs =
+    (rf.weight : Rat) * unsignedAdvantage evalOp ((rf.combine hw).applyToAdversary D) o₁ o₂ := by
+  unfold reductionFamilyWeightedAdvantage
   simp only [hw, ↓reduceDIte]
   exact rat_abs_mul_nonneg (rat_natCast_nonneg _) _
 
 /-- Oriented reduction with `flip = false` has the exact same signed advantage as `r.red`. -/
-theorem advSigned_oriented_false {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
+theorem signedAdvantage_oriented_false {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
     {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
     (evalOp : OpEval Op) (r : OracleReduction Op O₁ O₂)
-    (D : AdvComp Op O₂ Bool) (o₁ o₂ : OracleImpl O₁) :
-    advSigned evalOp (({ red := r, flip := false } : OrientedReduction Op O₁ O₂).applyToAdv D) o₁ o₂ =
-    advSigned evalOp (r.applyToAdv D) o₁ o₂ := by
-  unfold OrientedReduction.applyToAdv
+    (D : AdversaryComp Op O₂ Bool) (o₁ o₂ : OracleImpl O₁) :
+    signedAdvantage evalOp (({ red := r, flip := false } : OrientedReduction Op O₁ O₂).applyToAdversary D) o₁ o₂ =
+    signedAdvantage evalOp (r.applyToAdversary D) o₁ o₂ := by
+  unfold OrientedReduction.applyToAdversary
   simp only [Bool.false_eq_true, ↓reduceIte]
-  have h : (r.applyToAdv D).map (fun b => b) = r.applyToAdv D := Comp.bind_pure _
+  have h : (r.applyToAdversary D).map (fun b => b) = r.applyToAdversary D := Comp.bind_pure _
   rw [h]
 
 /-- Oriented reduction with `flip = true` negates the signed advantage of `r.red`. -/
-theorem advSigned_oriented_true {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
+theorem signedAdvantage_oriented_true {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
     {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
     (evalOp : OpEval Op) (r : OracleReduction Op O₁ O₂)
-    (D : AdvComp Op O₂ Bool) (o₁ o₂ : OracleImpl O₁) :
-    advSigned evalOp (({ red := r, flip := true } : OrientedReduction Op O₁ O₂).applyToAdv D) o₁ o₂ =
-    -advSigned evalOp (r.applyToAdv D) o₁ o₂ := by
-  have h := advSigned_oriented_negate evalOp D ({ red := r, flip := false } : OrientedReduction Op O₁ O₂) o₁ o₂
-  rw [advSigned_oriented_false] at h
+    (D : AdversaryComp Op O₂ Bool) (o₁ o₂ : OracleImpl O₁) :
+    signedAdvantage evalOp (({ red := r, flip := true } : OrientedReduction Op O₁ O₂).applyToAdversary D) o₁ o₂ =
+    -signedAdvantage evalOp (r.applyToAdversary D) o₁ o₂ := by
+  have h := signedAdvantage_oriented_negate evalOp D ({ red := r, flip := false } : OrientedReduction Op O₁ O₂) o₁ o₂
+  rw [signedAdvantage_oriented_false] at h
   exact h
 
-/-- `WinReduction.ofOriented r` has the exact same `applyToAdv` as `r`. -/
-theorem winReduction_ofOriented_applyToAdv {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
+/-- `WinReduction.ofOriented r` has the exact same `applyToAdversary` as `r`. -/
+theorem winReduction_ofOriented_applyToAdversary {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
     {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
-    (r : OrientedReduction Op O₁ O₂) (D : AdvComp Op O₂ Bool) :
-    (WinReduction.ofOriented r).applyToAdv D = r.applyToAdv D := by
-  unfold WinReduction.ofOriented WinReduction.applyToAdv OrientedReduction.applyToAdv
-    OracleReduction.applyToAdv
+    (r : OrientedReduction Op O₁ O₂) (D : AdversaryComp Op O₂ Bool) :
+    (WinReduction.ofOriented r).applyToAdversary D = r.applyToAdversary D := by
+  unfold WinReduction.ofOriented WinReduction.applyToAdversary OrientedReduction.applyToAdversary
+    OracleReduction.applyToAdversary
   simp only [Comp.map, Comp.bind_assoc, Comp.pure_bind]
 
 /-- Exact transitivity of `ObsEq` (`0 + 0 = 0`). -/

@@ -38,11 +38,11 @@ pulled live from the source via `{docstring}`.
 To reconcile *executable constructivity* (Bernstein–Lange B.4/B.7) with *ergonomic game-hopping*
 (Hopscotch), `ConstructiveCrypto` enforces a clean *two-tier constructivity boundary*:
 
-: Executable Reduction Tier (`Comp`, `AdvComp`, `RedComp`, `OracleReduction`, `WinReduction`, `RedFamily`, and every compiled `*_red`)
+: Executable Reduction Tier (`Comp`, `AdversaryComp`, `ReductionComp`, `OracleReduction`, `WinReduction`, `ReductionFamily`, and every compiled `*_red`)
 
   Purely syntactic, computable, finitely branching programs with explicit finite randomness
   (`RandOp.uniformFin`) and explicit typed primitive operations (`Op`). Every reduction program can
-  be executed directly via `AdvComp.exec` + `StdGen`, and depends on *zero `Classical.choice`*.
+  be executed directly via `AdversaryComp.exec` + `StdGen`, and depends on *zero `Classical.choice`*.
 
 : Semantic and Proof Tier (`Dist`, `ObsClose`, `UntilBad`, `IndProof`, `WinProof`, `Soundness`, `Cost`, `Tactics`)
 
@@ -80,10 +80,10 @@ Four invariants hold across every commit:
 * Zero Mathlib dependencies: the entire framework builds cleanly on bare Lean 4.36.0.
 * `lake env lean Audit.lean` walks every declaration in `ConstructiveCrypto.*` and verifies zero
   `sorryAx` / `Lean.ofReduceBool` / `Lean.trustCompiler` globally, and *zero `Classical.choice`*
-  across the entire executable reduction layer (`Comp.*`, `AdvComp.exec`, syntactic
-  `OracleReduction.*`, `OrientedReduction.*`, `WinReduction.*`, `RedFamily.*`, `WinRedFamily.*`,
+  across the entire executable reduction layer (`Comp.*`, `AdversaryComp.exec`, syntactic
+  `OracleReduction.*`, `OrientedReduction.*`, `WinReduction.*`, `ReductionFamily.*`, `WinReductionFamily.*`,
   and every standalone `*_red` attack program).
-* `lake exe constructive_crypto_test` executes compiled reductions at runtime via `AdvComp.exec`
+* `lake exe constructive_crypto_test` executes compiled reductions at runtime via `AdversaryComp.exec`
   and cross-checks exact rational advantages against the proved security bounds.
 
 {include 0 Doc.Comp}

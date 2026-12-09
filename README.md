@@ -14,7 +14,7 @@ Every reduction proof from a protocol $P$ to assumptions $A_1, \dots, A_n$ is a 
 # Build the entire library and test binary (zero warnings, zero sorry)
 lake build
 
-# Run executable reduction smoke tests (AdvComp.exec + StdGen + exact Rat checks)
+# Run executable reduction smoke tests (AdversaryComp.exec + StdGen + exact Rat checks)
 lake exe constructive_crypto_test
 
 # Run the whole-library axiom & constructivity audit
@@ -30,10 +30,10 @@ lake env lean Audit.lean
 
 | Layer | Directory | Purpose |
 |---|---|---|
-| **Layer 1: Computable Core** | `ConstructiveCrypto/Comp/` | `ENat`, exact finite rational `Dist`, free oracle monad `Comp`, `RandOp` / `ComputableSample`, `OracleImpl`, `AdvComp` (+ runnable `AdvComp.exec`), `OracleReduction`, `OrientedReduction`, `WinReduction`, `RedFamily` / `WinRedFamily` (`combine` with zero `Classical.choice`) |
-| **Layer 2: Semantics** | `ConstructiveCrypto/Semantics/` | `IndGame`, `WinGame`, `advSigned` / `advUnsigned` / `advWin`, quantitative `ObsClose δ`, deterministic / probabilistic / bounded state abstractions (`CorrectAbstraction`, `CorrectAbstractionBind`, `CorrectAbstractionB`), `StatisticalCoupling`, `UntilBadSpec` / `BadEventCoupling` (Fundamental Lemma) |
+| **Layer 1: Computable Core** | `ConstructiveCrypto/Comp/` | `ENat`, exact finite rational `Dist`, free oracle monad `Comp`, `RandOp` / `ComputableSample`, `OracleImpl`, `AdversaryComp` (+ runnable `AdversaryComp.exec`), `OracleReduction`, `OrientedReduction`, `WinReduction`, `ReductionFamily` / `WinReductionFamily` (`combine` with zero `Classical.choice`) |
+| **Layer 2: Semantics** | `ConstructiveCrypto/Semantics/` | `IndGame`, `WinGame`, `signedAdvantage` / `unsignedAdvantage` / `winProbability`, quantitative `ObsClose δ`, deterministic / probabilistic / bounded state abstractions (`CorrectAbstraction`, `CorrectAbstractionBind`, `CorrectAbstractionBounded`), `StatisticalCoupling`, `UntilBadSpec` / `BadEventCoupling` (Fundamental Lemma) |
 | **Layer 3: Proof-Tree Calculus** | `ConstructiveCrypto/Calculus/` | `IndAssumptions`, `WinAssumptions`, `IndProof` (with `IndProof.subst` modular composition and `IndProof.hybrid`), `WinProof`, `compileInd`, `compileWin`, `computationalSoundness_ind`, `constructive_disjunction_ind`, `computationalSoundness_win` |
-| **Layer 4: Cost & B.4 Lifting** | `ConstructiveCrypto/Cost/` | Pluggable `ResourceAlgebra` (`Nat`, `RAMCost`, `ATCost` with `ATCost.product_mono`), `CostModel`, `oracleReduction_costBound`, `redFamily_combine_costBound`, B.4 `Printer` lifting (`b4_lift_ind_expected_unsigned`, `b4_lift_ind_overall`) |
+| **Layer 4: Cost & B.4 Lifting** | `ConstructiveCrypto/Cost/` | Pluggable `ResourceAlgebra` (`Nat`, `RAMCost`, `ATCost` with `ATCost.product_mono`), `CostModel`, `oracleReduction_costBound`, `reductionFamily_combine_costBound`, B.4 `Printer` lifting (`b4_lift_ind_expected_unsigned`, `b4_lift_ind_overall`) |
 | **Layer 5: Tactics & Audit** | `ConstructiveCrypto/Tactic/` & `Audit.lean` | `obs_eq`, `obs_eq_bounded`, `by_abstraction`, `by_rand_abstraction`, `game_hopping`, `game_hopping_reduce_assumption`, `game_hopping_until_bad`, `#audit_constructive`, and whole-library `Audit.lean` |
 
 ---
@@ -68,7 +68,7 @@ All 9 Hopscotch proofs are mechanized with standalone 0-`Classical.choice` reduc
 
 `lake env lean Audit.lean` checks every non-internal constant in `ConstructiveCrypto.*`:
 1. **Zero** `sorryAx`, `Lean.ofReduceBool`, or `Lean.trustCompiler` anywhere in the library.
-2. **Zero `Classical.choice`** across every executable program and reduction definition (`Comp.*`, `AdvComp.exec`, syntactic `OracleReduction.*`, `OrientedReduction.*`, `WinReduction.*`, `RedFamily.*`, `WinRedFamily.*`, and every standalone `*_red` reduction).
+2. **Zero `Classical.choice`** across every executable program and reduction definition (`Comp.*`, `AdversaryComp.exec`, syntactic `OracleReduction.*`, `OrientedReduction.*`, `WinReduction.*`, `ReductionFamily.*`, `WinReductionFamily.*`, and every standalone `*_red` reduction).
 
 ---
 

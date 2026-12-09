@@ -4,9 +4,9 @@ import ConstructiveCrypto.Calculus.ProofTree
 # Computable Reduction Compiler (`ReductionBundle`, `compileInd`, `compileWin`)
 
 Compiles any `IndProof` or `WinProof` into a 100% computable `ReductionBundle` containing:
-- An explicit `RedFamily` (hence a single choice-free computable attack program `R_j`) for
+- An explicit `ReductionFamily` (hence a single choice-free computable attack program `R_j`) for
   each indistinguishability assumption `j`,
-- An explicit `WinRedFamily` (hence a single choice-free computable extractor `E_ℓ`) for
+- An explicit `WinReductionFamily` (hence a single choice-free computable extractor `E_ℓ`) for
   each winning-game assumption `ℓ`,
 - The exact rational statistical loss `statLoss : Rat`.
 -/
@@ -20,9 +20,9 @@ structure IndReductionBundle {OpI IIdx WIdx I : Type} (Op : OracleSpec OpI)
     (IndAs : IndAssumptions IIdx) (WinAs : WinAssumptions WIdx)
     (O : OracleSpec I) : Type 1 where
   /-- Reduction family compiled for each indistinguishability assumption `j : IIdx`. -/
-  indReds  : (j : IIdx) → RedFamily Op (IndAs.assumptions j).O O
+  indReds  : (j : IIdx) → ReductionFamily Op (IndAs.assumptions j).O O
   /-- Winning-reduction family compiled for each winning-game assumption `ℓ : WIdx`. -/
-  winReds  : (ℓ : WIdx) → WinRedFamily Op (WinAs.assumptions ℓ).O O (WinAs.assumptions ℓ).Out Bool
+  winReds  : (ℓ : WIdx) → WinReductionFamily Op (WinAs.assumptions ℓ).O O (WinAs.assumptions ℓ).Out Bool
   /-- Accumulated exact rational statistical distance loss across all `obsClose` hops. -/
   statLoss : Rat
 
@@ -60,13 +60,13 @@ def flip {OpI IIdx WIdx I : Type} {Op : OracleSpec OpI}
   statLoss  := B.statLoss
 
 /-- Compose an outer `OracleReduction` onto every reduction in a bundle. -/
-def rcomp {OpI IIdx WIdx I₁ I₂ : Type} {Op : OracleSpec OpI}
+def precompose {OpI IIdx WIdx I₁ I₂ : Type} {Op : OracleSpec OpI}
     {IndAs : IndAssumptions IIdx} {WinAs : WinAssumptions WIdx}
     {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
     (r : OracleReduction Op O₁ O₂) (B : IndReductionBundle Op IndAs WinAs O₁) :
     IndReductionBundle Op IndAs WinAs O₂ where
-  indReds j := .rcomp r (B.indReds j)
-  winReds ℓ := .rcomp r (B.winReds ℓ)
+  indReds j := .precompose r (B.indReds j)
+  winReds ℓ := .precompose r (B.winReds ℓ)
   statLoss  := B.statLoss
 
 /-- Combine an `n`-step hybrid family of bundles across a `longSequence` hop. -/
@@ -109,7 +109,7 @@ def compileInd {OpI IIdx WIdx I : Type} {Op : OracleSpec OpI} {evalOp : OpEval O
       { indReds := fun k =>
           if h : k = j then
             match h with
-            | rfl => RedFamily.single (OrientedReduction.identity Op _)
+            | rfl => ReductionFamily.single (OrientedReduction.identity Op _)
           else .empty
         winReds := fun _ => .empty
         statLoss := 0 }
@@ -121,11 +121,11 @@ def compileInd {OpI IIdx WIdx I : Type} {Op : OracleSpec OpI} {evalOp : OpEval O
         winReds := fun k =>
           if h : k = ℓ then
             match h with
-            | rfl => WinRedFamily.single r_ext
+            | rfl => WinReductionFamily.single r_ext
           else .empty
         statLoss := 0 }
   | .reduction r _ _ _ π =>
-      IndReductionBundle.rcomp r (compileInd π)
+      IndReductionBundle.precompose r (compileInd π)
   | .symm _ π =>
       IndReductionBundle.flip (compileInd π)
   | .trans _ _ π₁ π₂ =>
@@ -162,60 +162,60 @@ structure WinReductionBundle {OpI IIdx WIdx I : Type} (Op : OracleSpec OpI)
     (IndAs : IndAssumptions IIdx) (WinAs : WinAssumptions WIdx)
     (O : OracleSpec I) (Out : Type) : Type 1 where
   /-- Distinguisher reduction family compiled for each indistinguishability assumption `j : IIdx`. -/
-  indReds  : (j : IIdx) → WinRedFamily Op (IndAs.assumptions j).O O Bool Out
+  indReds  : (j : IIdx) → WinReductionFamily Op (IndAs.assumptions j).O O Bool Out
   /-- Winning-reduction family compiled for each winning-game assumption `ℓ : WIdx`. -/
-  winReds  : (ℓ : WIdx) → WinRedFamily Op (WinAs.assumptions ℓ).O O (WinAs.assumptions ℓ).Out Out
+  winReds  : (ℓ : WIdx) → WinReductionFamily Op (WinAs.assumptions ℓ).O O (WinAs.assumptions ℓ).Out Out
   /-- Accumulated exact rational statistical / ideal loss. -/
   statLoss : Rat
 
 /-- Compose a `WinReduction` with an inner `WinReduction`: runs `outer` on `A` to produce
-an `AdvComp Op O₂ Out₂`, then runs `inner` on that! (Exact sequential black-box composition
+an `AdversaryComp Op O₂ Out₂`, then runs `inner` on that! (Exact sequential black-box composition
 at the adversary level.) -/
-def WinReduction.compWin {OpI I₁ I₂ I₃ : Type} {Op : OracleSpec OpI}
+def WinReduction.composeWin {OpI I₁ I₂ I₃ : Type} {Op : OracleSpec OpI}
     {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {O₃ : OracleSpec I₃} {Out₁ Out₂ Out₃ : Type}
     (inner : WinReduction Op O₁ O₂ Out₁ Out₂) (outer : WinReduction Op O₂ O₃ Out₂ Out₃) :
     WinReduction Op O₁ O₃ Out₁ Out₃ where
-  red := inner.red.comp outer.red
+  red := inner.red.compose outer.red
   finalize out₃ st :=
-    (OracleReduction.lowerState (inner.red.liftAdv (outer.finalize out₃ st.1)) st.2).bind
+    (OracleReduction.lowerState (inner.red.liftAdversary (outer.finalize out₃ st.1)) st.2).bind
       fun p => inner.finalize p.1 p.2
 
-/-- Syntactic composition law for `WinReduction.compWin`. -/
-theorem WinReduction.applyToAdv_compWin {OpI I₁ I₂ I₃ : Type} {Op : OracleSpec OpI}
+/-- Syntactic composition law for `WinReduction.composeWin`. -/
+theorem WinReduction.applyToAdversary_composeWin {OpI I₁ I₂ I₃ : Type} {Op : OracleSpec OpI}
     {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {O₃ : OracleSpec I₃} {Out₁ Out₂ Out₃ : Type}
     (inner : WinReduction Op O₁ O₂ Out₁ Out₂) (outer : WinReduction Op O₂ O₃ Out₂ Out₃)
-    (A : AdvComp Op O₃ Out₃) :
-    (inner.compWin outer).applyToAdv A = inner.applyToAdv (outer.applyToAdv A) := by
-  unfold applyToAdv compWin OracleReduction.applyToAdvWithState
-  simp only [Comp.bind_assoc, OracleReduction.liftAdv_bind, OracleReduction.lowerState_bind]
-  change (inner.red.initialState.bind fun s₁ => OracleReduction.lowerState (inner.red.liftAdv outer.red.initialState) s₁).bind
-      (fun p => (OracleReduction.lowerState ((inner.red.comp outer.red).liftAdv A) p).bind fun q =>
-        (OracleReduction.lowerState (inner.red.liftAdv (outer.finalize q.1 q.2.1)) q.2.2).bind fun r =>
+    (A : AdversaryComp Op O₃ Out₃) :
+    (inner.composeWin outer).applyToAdversary A = inner.applyToAdversary (outer.applyToAdversary A) := by
+  unfold applyToAdversary composeWin OracleReduction.applyToAdversaryWithState
+  simp only [Comp.bind_assoc, OracleReduction.liftAdversary_bind, OracleReduction.lowerState_bind]
+  change (inner.red.initialState.bind fun s₁ => OracleReduction.lowerState (inner.red.liftAdversary outer.red.initialState) s₁).bind
+      (fun p => (OracleReduction.lowerState ((inner.red.compose outer.red).liftAdversary A) p).bind fun q =>
+        (OracleReduction.lowerState (inner.red.liftAdversary (outer.finalize q.1 q.2.1)) q.2.2).bind fun r =>
           inner.finalize r.1 r.2) = _
   rw [Comp.bind_assoc]
   congr 1; funext s₁
-  apply congrArg (Comp.bind (OracleReduction.lowerState (inner.red.liftAdv outer.red.initialState) s₁))
+  apply congrArg (Comp.bind (OracleReduction.lowerState (inner.red.liftAdversary outer.red.initialState) s₁))
   funext ⟨s₂, s₁'⟩
-  rw [OracleReduction.lowerState_comp_liftAdv inner.red outer.red A s₂ s₁']
+  rw [OracleReduction.lowerState_compose_liftAdversary inner.red outer.red A s₂ s₁']
   exact Comp.bind_assoc
-    (OracleReduction.lowerState (inner.red.liftAdv (OracleReduction.lowerState (outer.red.liftAdv A) s₂)) s₁')
+    (OracleReduction.lowerState (inner.red.liftAdversary (OracleReduction.lowerState (outer.red.liftAdversary A) s₂)) s₁')
     (fun a => Comp.pure (a.1.1, (a.1.2, a.2)))
-    (fun q => (OracleReduction.lowerState (inner.red.liftAdv (outer.finalize q.1 q.2.1)) q.2.2).bind
+    (fun q => (OracleReduction.lowerState (inner.red.liftAdversary (outer.finalize q.1 q.2.1)) q.2.2).bind
       fun r => inner.finalize r.1 r.2)
 
-/-- Lift a `RedFamily` through an outer `WinReduction` producing a `Bool` distinguisher. -/
-def RedFamily.compWin {OpI I₁ I₂ I₃ : Type} {Op : OracleSpec OpI}
+/-- Lift a `ReductionFamily` through an outer `WinReduction` producing a `Bool` distinguisher. -/
+def ReductionFamily.composeWin {OpI I₁ I₂ I₃ : Type} {Op : OracleSpec OpI}
     {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {O₃ : OracleSpec I₃} {Out : Type}
-    (outer : WinReduction Op O₂ O₃ Bool Out) (rf : RedFamily Op O₁ O₂) :
-    WinRedFamily Op O₁ O₃ Bool Out :=
-  .family rf.weight (fun idx => .single ((WinReduction.ofOriented (rf.select idx)).compWin outer))
+    (outer : WinReduction Op O₂ O₃ Bool Out) (rf : ReductionFamily Op O₁ O₂) :
+    WinReductionFamily Op O₁ O₃ Bool Out :=
+  .family rf.weight (fun idx => .single ((WinReduction.ofOriented (rf.select idx)).composeWin outer))
 
-/-- Lift a `WinRedFamily` through an outer `WinReduction`. -/
-def WinRedFamily.compWin {OpI I₁ I₂ I₃ : Type} {Op : OracleSpec OpI}
+/-- Lift a `WinReductionFamily` through an outer `WinReduction`. -/
+def WinReductionFamily.composeWin {OpI I₁ I₂ I₃ : Type} {Op : OracleSpec OpI}
     {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {O₃ : OracleSpec I₃} {Out₁ Out₂ Out₃ : Type}
-    (outer : WinReduction Op O₂ O₃ Out₂ Out₃) (wf : WinRedFamily Op O₁ O₂ Out₁ Out₂) :
-    WinRedFamily Op O₁ O₃ Out₁ Out₃ :=
-  .family wf.weight (fun idx => .single ((wf.select idx).compWin outer))
+    (outer : WinReduction Op O₂ O₃ Out₂ Out₃) (wf : WinReductionFamily Op O₁ O₂ Out₁ Out₂) :
+    WinReductionFamily Op O₁ O₃ Out₁ Out₃ :=
+  .family wf.weight (fun idx => .single ((wf.select idx).composeWin outer))
 
 /-- **Computable Compiler (`compileWin`)**: extracts an explicit `WinReductionBundle` from
 any `WinProof` tree. -/
@@ -233,7 +233,7 @@ def compileWin {OpI IIdx WIdx I : Type} {Op : OracleSpec OpI} {evalOp : OpEval O
         winReds := fun k =>
           if h : k = ℓ then
             match h with
-            | rfl => WinRedFamily.single {
+            | rfl => WinReductionFamily.single {
               red := OracleReduction.identity Op _
               finalize := fun out _ => Comp.pure out
             }
@@ -241,14 +241,14 @@ def compileWin {OpI IIdx WIdx I : Type} {Op : OracleSpec OpI} {evalOp : OpEval O
         statLoss := 0 }
   | .winReduction r _ _ _ _ _ _ π =>
       let B := compileWin π
-      { indReds := fun j => (B.indReds j).compWin r
-        winReds := fun ℓ => (B.winReds ℓ).compWin r
+      { indReds := fun j => (B.indReds j).composeWin r
+        winReds := fun ℓ => (B.winReds ℓ).composeWin r
         statLoss := B.statLoss }
   | .hopInd _ _ _ _ _ _ toDist _ _ πInd πWin =>
       let BInd := compileInd πInd
       let BWin := compileWin πWin
-      { indReds := fun j => .append ((BInd.indReds j).compWin toDist) (BWin.indReds j)
-        winReds := fun ℓ => .append ((BInd.winReds ℓ).compWin toDist) (BWin.winReds ℓ)
+      { indReds := fun j => .append ((BInd.indReds j).composeWin toDist) (BWin.indReds j)
+        winReds := fun ℓ => .append ((BInd.winReds ℓ).composeWin toDist) (BWin.winReds ℓ)
         statLoss := BInd.statLoss + BWin.statLoss }
 
 end ConstructiveCrypto

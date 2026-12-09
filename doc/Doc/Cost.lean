@@ -28,9 +28,9 @@ Defined in [`ConstructiveCrypto/Cost/ResourceAlgebra.lean`](https://github.com/m
 
 `ResourceAlgebra R` axiomatizes sequential composition (`seq`), unit cost (`zero`), and a preorder
 (`le`) respecting monotonicity. `CostModel OpI O_I R` assigns costs to oracle calls, randomness
-draws, primitive operations, and state reads/writes. `AdvCostLe` and `RedCostLe` inductively bound
+draws, primitive operations, and state reads/writes. `AdversaryCostLe` and `ReductionCostLe` inductively bound
 worst-case resource consumption across every execution path, and `oracleReduction_costBound` /
-`redFamily_combine_costBound` compose costs automatically across reductions and multi-branch
+`reductionFamily_combine_costBound` compose costs automatically across reductions and multi-branch
 families.
 
 {docstring ResourceAlgebra}
@@ -45,19 +45,19 @@ families.
 
 {docstring CostModel}
 
-{docstring AdvCostLe}
+{docstring AdversaryCostLe}
 
-{docstring RedCostLe}
+{docstring ReductionCostLe}
 
 {docstring oracleReduction_costBound}
 
-{docstring redFamily_combine_costBound}
+{docstring reductionFamily_combine_costBound}
 
 # Randomized Printer Lifting
 
 Defined in [`ConstructiveCrypto/Cost/ConstructivityB4.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Cost/ConstructivityB4.lean) (Bernstein–Lange Appendix B.4).
 
-In Bernstein–Lange Appendix B.4, an attack is a randomized *printer* `B : Printer (AdvComp Op O Bool)`
+In Bernstein–Lange Appendix B.4, an attack is a randomized *printer* `B : Printer (AdversaryComp Op O Bool)`
 that draws a distribution over concrete adversaries (modeling precomputation, random choices, or
 non-uniform hints produced by an explicit generator). Given any compiled reduction `R`, applying
 `Printer.mapReduction B R` yields a printer for the underlying assumption with zero loss of
@@ -67,11 +67,11 @@ constructivity!
 
 {docstring Printer.mapReduction}
 
-{docstring b4ExpectedUnsignedAdv}
+{docstring b4ExpectedUnsignedAdvantage}
 
-{docstring b4OverallAdv}
+{docstring b4OverallAdvantage}
 
-{docstring b4WinProb}
+{docstring b4WinProbability}
 
 {docstring b4_lift_ind_expected_unsigned}
 

@@ -31,15 +31,15 @@ resistance of fixed unkeyed hashes, and general search games).
 
 {docstring WinGame}
 
-{docstring advSigned}
+{docstring signedAdvantage}
 
-{docstring advUnsigned}
+{docstring unsignedAdvantage}
 
-{docstring advWin}
+{docstring winProbability}
 
-{docstring redFamilyWeightedAdv}
+{docstring reductionFamilyWeightedAdvantage}
 
-{docstring winRedFamilyWeightedAdv}
+{docstring winReductionFamilyWeightedProbability}
 
 # Quantitative Closeness and Abstractions
 
@@ -51,7 +51,7 @@ Defined in [`ConstructiveCrypto/Semantics/ObsClose.lean`](https://github.com/ma2
 
 * Deterministic state abstraction (`CorrectAbstraction` → `obsEq_of_correctAbstraction`),
 * Probabilistic state abstraction (`CorrectAbstractionBind` → `obsEq_of_correctAbstractionBind`),
-* Query-bounded state abstraction (`CorrectAbstractionB` → `obsEqBounded_of_correctAbstractionB`),
+* Query-bounded state abstraction (`CorrectAbstractionBounded` → `obsEqBounded_of_correctAbstractionBounded`),
 * Quantitative statistical coupling (`StatisticalCoupling` → `obsClose_of_statisticalCoupling`).
 
 {docstring ObsClose}
@@ -68,9 +68,9 @@ Defined in [`ConstructiveCrypto/Semantics/ObsClose.lean`](https://github.com/ma2
 
 {docstring obsEq_of_correctAbstractionBind}
 
-{docstring CorrectAbstractionB}
+{docstring CorrectAbstractionBounded}
 
-{docstring obsEqBounded_of_correctAbstractionB}
+{docstring obsEqBounded_of_correctAbstractionBounded}
 
 {docstring StatisticalCoupling}
 

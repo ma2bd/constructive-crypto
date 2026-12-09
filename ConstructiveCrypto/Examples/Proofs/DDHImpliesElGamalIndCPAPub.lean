@@ -50,24 +50,24 @@ def ddh_elGamal_indCpaPub_proof (G : Type) [FiniteCyclicGroup G] (q : Nat) :
 /-- Explicit standalone 0-`Classical.choice` reduction family of weight `2 * q` from
 ElGamal `IndCpaPub` directly to `DecisionalDH G`! -/
 def ddh_elGamal_indCpaPub_family (G : Type) [FiniteCyclicGroup G] (q : Nat) :
-    RedFamily Op (DDHSpec G) (PubLoRSpec G G (G × G)) :=
-  RedFamily.family q fun i =>
-    RedFamily.rcomp (otsToIndCpaPubStepRed (elGamal G) q i)
-      (RedFamily.append
-        (RedFamily.rcomp (pubLorProjectRed G G (G × G) false)
-          (RedFamily.single { red := ddhToElGamalRed G, flip := false }))
-        (RedFamily.flip
-          (RedFamily.rcomp (pubLorProjectRed G G (G × G) true)
-            (RedFamily.single { red := ddhToElGamalRed G, flip := false }))))
+    ReductionFamily Op (DDHSpec G) (PubLoRSpec G G (G × G)) :=
+  ReductionFamily.family q fun i =>
+    ReductionFamily.precompose (otsToIndCpaPubStepRed (elGamal G) q i)
+      (ReductionFamily.append
+        (ReductionFamily.precompose (pubLorProjectRed G G (G × G) false)
+          (ReductionFamily.single { red := ddhToElGamalRed G, flip := false }))
+        (ReductionFamily.flip
+          (ReductionFamily.precompose (pubLorProjectRed G G (G × G) true)
+            (ReductionFamily.single { red := ddhToElGamalRed G, flip := false }))))
 
 /-- Weight of `ddh_elGamal_indCpaPub_family G q` is `2 * q`. -/
 theorem ddh_elGamal_indCpaPub_family_weight (G : Type) [FiniteCyclicGroup G] (q : Nat) :
     (ddh_elGamal_indCpaPub_family (Op := Op) G q).weight = 2 * q := by
-  have hsum : ∀ n : Nat, RedFamily.sumFinNat n (fun _ => 2) = 2 * n := by
+  have hsum : ∀ n : Nat, ReductionFamily.sumFinNat n (fun _ => 2) = 2 * n := by
     intro n
     induction n with
     | zero => rfl
-    | succ m ih => simp only [RedFamily.sumFinNat, ih]; omega
+    | succ m ih => simp only [ReductionFamily.sumFinNat, ih]; omega
   exact hsum q
 
 /-- Standalone 0-`Classical.choice` combined DDH distinguisher for ElGamal `IndCpaPub` (`0 < q`):
@@ -84,98 +84,98 @@ def ddh_elGamal_indCpaPub_red (G : Type) [FiniteCyclicGroup G] (q : Nat) (hq : 0
 For every `q`-query adversary `D` (`0 < q`):
 `adv(D, ElGamal IND-CPA-Pub) ≤ (2 * q) * adv(ddh_elGamal_indCpaPub_red D, DDH)`! -/
 theorem ddh_elGamal_indCpaPub_security (G : Type) [FiniteCyclicGroup G] (q : Nat) (hq : 0 < q)
-    (D : AdvComp Op (PubLoRSpec G G (G × G)) Bool) (hD : AdvQueryLe (.ofNat q) D) :
-    advUnsigned evalOp D ((elGamal G).indCpaPubOracle false) ((elGamal G).indCpaPubOracle true) ≤
+    (D : AdversaryComp Op (PubLoRSpec G G (G × G)) Bool) (hD : AdversaryQueryLe (.ofNat q) D) :
+    unsignedAdvantage evalOp D ((elGamal G).indCpaPubOracle false) ((elGamal G).indCpaPubOracle true) ≤
     ((2 * q : Nat) : Rat) *
-      advUnsigned evalOp ((ddh_elGamal_indCpaPub_red (Op := Op) G q hq).applyToAdv D)
+      unsignedAdvantage evalOp ((ddh_elGamal_indCpaPub_red (Op := Op) G q hq).applyToAdversary D)
         (ddhRealOracle G) (ddhIdealOracle G) := by
   -- Chain the three concrete security theorems directly (or via `computationalSoundness_ind` on
   -- the substituted proof) — let's prove exact advantage equivalence between `ddh_elGamal_indCpaPub_red`
   -- and the composed chain!
   have h1 := ots_to_indCpaPub_security (evalOp := evalOp) (elGamal G) q hq D hD
   -- Rewrite the RHS of `h1` using the exact sum over `i : Fin q`
-  have hchain : (q : Rat) * advUnsigned evalOp
-        ((ots_to_indCpaPub_red (Op := Op) (elGamal G) q hq).applyToAdv D)
+  have hchain : (q : Rat) * unsignedAdvantage evalOp
+        ((ots_to_indCpaPub_red (Op := Op) (elGamal G) q hq).applyToAdversary D)
         ((elGamal G).otsOracle false) ((elGamal G).otsOracle true) ≤
       ((2 * q : Nat) : Rat) *
-        advUnsigned evalOp ((ddh_elGamal_indCpaPub_red (Op := Op) G q hq).applyToAdv D)
+        unsignedAdvantage evalOp ((ddh_elGamal_indCpaPub_red (Op := Op) G q hq).applyToAdversary D)
           (ddhRealOracle G) (ddhIdealOracle G) := by
     -- Express BOTH sides as `|sumRat ...|`!
-    have hL : (q : Rat) * advUnsigned evalOp
-          ((ots_to_indCpaPub_red (Op := Op) (elGamal G) q hq).applyToAdv D)
+    have hL : (q : Rat) * unsignedAdvantage evalOp
+          ((ots_to_indCpaPub_red (Op := Op) (elGamal G) q hq).applyToAdversary D)
           ((elGamal G).otsOracle false) ((elGamal G).otsOracle true) =
-        (redFamilyWeightedAdv evalOp (ots_to_indCpaPub_family (Op := Op) (elGamal G) q) D
+        (reductionFamilyWeightedAdvantage evalOp (ots_to_indCpaPub_family (Op := Op) (elGamal G) q) D
           ((elGamal G).otsOracle false) ((elGamal G).otsOracle true)).abs := by
       have hw : 0 < (ots_to_indCpaPub_family (Op := Op) (elGamal G) q).weight := by
         rw [ots_to_indCpaPub_family_weight]; exact hq
-      have habs := redFamilyWeightedAdv_abs_combine evalOp
+      have habs := reductionFamilyWeightedAdvantage_abs_combine evalOp
         (ots_to_indCpaPub_family (Op := Op) (elGamal G) q) hw D
         ((elGamal G).otsOracle false) ((elGamal G).otsOracle true)
       rw [ots_to_indCpaPub_family_weight] at habs
       exact habs.symm
-    have hR : ((2 * q : Nat) : Rat) * advUnsigned evalOp
-          ((ddh_elGamal_indCpaPub_red (Op := Op) G q hq).applyToAdv D)
+    have hR : ((2 * q : Nat) : Rat) * unsignedAdvantage evalOp
+          ((ddh_elGamal_indCpaPub_red (Op := Op) G q hq).applyToAdversary D)
           (ddhRealOracle G) (ddhIdealOracle G) =
-        (redFamilyWeightedAdv evalOp (ddh_elGamal_indCpaPub_family (Op := Op) G q) D
+        (reductionFamilyWeightedAdvantage evalOp (ddh_elGamal_indCpaPub_family (Op := Op) G q) D
           (ddhRealOracle G) (ddhIdealOracle G)).abs := by
       have hw : 0 < (ddh_elGamal_indCpaPub_family (Op := Op) G q).weight := by
         rw [ddh_elGamal_indCpaPub_family_weight]; omega
-      have habs := redFamilyWeightedAdv_abs_combine evalOp
+      have habs := reductionFamilyWeightedAdvantage_abs_combine evalOp
         (ddh_elGamal_indCpaPub_family (Op := Op) G q) hw D
         (ddhRealOracle G) (ddhIdealOracle G)
       rw [ddh_elGamal_indCpaPub_family_weight] at habs
       exact habs.symm
     rw [hL, hR]
     -- In fact, the two signed sums are IDENTICAL! Let's prove exact equality!
-    have hEq : redFamilyWeightedAdv evalOp (ots_to_indCpaPub_family (Op := Op) (elGamal G) q) D
+    have hEq : reductionFamilyWeightedAdvantage evalOp (ots_to_indCpaPub_family (Op := Op) (elGamal G) q) D
           ((elGamal G).otsOracle false) ((elGamal G).otsOracle true) =
-        redFamilyWeightedAdv evalOp (ddh_elGamal_indCpaPub_family (Op := Op) G q) D
+        reductionFamilyWeightedAdvantage evalOp (ddh_elGamal_indCpaPub_family (Op := Op) G q) D
           (ddhRealOracle G) (ddhIdealOracle G) := by
       unfold ots_to_indCpaPub_family ddh_elGamal_indCpaPub_family
-      rw [redFamilyWeightedAdv_family, redFamilyWeightedAdv_family]
+      rw [reductionFamilyWeightedAdvantage_family, reductionFamilyWeightedAdvantage_family]
       apply sumRat_congr; intro i _
-      rw [redFamilyWeightedAdv_single, advSigned_oriented_false,
-          redFamilyWeightedAdv_rcomp, redFamilyWeightedAdv_append,
-          redFamilyWeightedAdv_rcomp, redFamilyWeightedAdv_flip,
-          redFamilyWeightedAdv_rcomp, redFamilyWeightedAdv_single,
-          redFamilyWeightedAdv_single, advSigned_oriented_false, advSigned_oriented_false]
+      rw [reductionFamilyWeightedAdvantage_single, signedAdvantage_oriented_false,
+          reductionFamilyWeightedAdvantage_precompose, reductionFamilyWeightedAdvantage_append,
+          reductionFamilyWeightedAdvantage_precompose, reductionFamilyWeightedAdvantage_flip,
+          reductionFamilyWeightedAdvantage_precompose, reductionFamilyWeightedAdvantage_single,
+          reductionFamilyWeightedAdvantage_single, signedAdvantage_oriented_false, signedAdvantage_oriented_false]
       -- Now use `computationalSoundness_ind_exact` on `otucPub_to_ots_proof` and `ddh_elGamal_otuc_proof`!
-      let Dᵢ := (otsToIndCpaPubStepRed (Op := Op) (elGamal G) q i).applyToAdv D
+      let Dᵢ := (otsToIndCpaPubStepRed (Op := Op) (elGamal G) q i).applyToAdversary D
       have hOts := computationalSoundness_ind_exact (otucPub_to_ots_proof (evalOp := evalOp) (elGamal G))
         (fun ℓ => Empty.elim ℓ)
         (by dsimp only [otucPub_to_ots_proof, compileInd, IndReductionBundle.append,
-              IndReductionBundle.pureLoss, IndReductionBundle.rcomp, IndReductionBundle.flip,
+              IndReductionBundle.pureLoss, IndReductionBundle.precompose, IndReductionBundle.flip,
               IndProof.ofObsEq, IndProof.refl, IndProof.reductionTop]; grind)
         Dᵢ (Comp.QueryLe.top _ Dᵢ)
-      have hOtuc : ∀ (D' : AdvComp Op (pairSpec Unit G G (Option (G × G))) Bool),
-          advSigned evalOp D' (elGamal G).otucPubReal (elGamal G).otucPubIdeal =
-          advSigned evalOp ((ddhToElGamalRed (Op := Op) G).applyToAdv D')
+      have hOtuc : ∀ (D' : AdversaryComp Op (pairSpec Unit G G (Option (G × G))) Bool),
+          signedAdvantage evalOp D' (elGamal G).otucPubReal (elGamal G).otucPubIdeal =
+          signedAdvantage evalOp ((ddhToElGamalRed (Op := Op) G).applyToAdversary D')
             (ddhRealOracle G) (ddhIdealOracle G) := by
         intro D'
         have hEx := computationalSoundness_ind_exact (ddh_elGamal_otuc_proof (evalOp := evalOp) G)
           (fun ℓ => Empty.elim ℓ)
           (by dsimp only [ddh_elGamal_otuc_proof, compileInd, IndReductionBundle.append,
-                IndReductionBundle.pureLoss, IndReductionBundle.rcomp, IndProof.ofObsEq,
+                IndReductionBundle.pureLoss, IndReductionBundle.precompose, IndProof.ofObsEq,
                 IndProof.reductionTop]; grind)
           D' (Comp.QueryLe.top _ D')
         dsimp only [IndReductionBundle.indSignedSum, ddh_elGamal_otuc_proof, compileInd,
-          IndReductionBundle.append, IndReductionBundle.pureLoss, IndReductionBundle.rcomp,
+          IndReductionBundle.append, IndReductionBundle.pureLoss, IndReductionBundle.precompose,
           IndAssumptions.single, IndProof.ofObsEq, IndProof.reductionTop] at hEx
         simp only [List.map_cons, List.map_nil, sumRat_cons, sumRat_nil, ↓reduceDIte,
-          redFamilyWeightedAdv_append, redFamilyWeightedAdv_empty, redFamilyWeightedAdv_rcomp,
-          redFamilyWeightedAdv_single, OrientedReduction.identity, advSigned_oriented_false,
-          advSigned_identity_applyToAdv] at hEx
+          reductionFamilyWeightedAdvantage_append, reductionFamilyWeightedAdvantage_empty, reductionFamilyWeightedAdvantage_precompose,
+          reductionFamilyWeightedAdvantage_single, OrientedReduction.identity, signedAdvantage_oriented_false,
+          signedAdvantage_identity_applyToAdversary] at hEx
         grind
       dsimp only [IndReductionBundle.indSignedSum, otucPub_to_ots_proof, compileInd,
-        IndReductionBundle.append, IndReductionBundle.pureLoss, IndReductionBundle.rcomp,
+        IndReductionBundle.append, IndReductionBundle.pureLoss, IndReductionBundle.precompose,
         IndReductionBundle.flip, IndAssumptions.single, IndProof.ofObsEq, IndProof.refl,
         IndProof.reductionTop] at hOts
       simp only [List.map_cons, List.map_nil, sumRat_cons, sumRat_nil, ↓reduceDIte,
-        redFamilyWeightedAdv_append, redFamilyWeightedAdv_empty, redFamilyWeightedAdv_rcomp,
-        redFamilyWeightedAdv_flip, redFamilyWeightedAdv_single, OrientedReduction.identity,
-        advSigned_oriented_false, advSigned_identity_applyToAdv] at hOts
+        reductionFamilyWeightedAdvantage_append, reductionFamilyWeightedAdvantage_empty, reductionFamilyWeightedAdvantage_precompose,
+        reductionFamilyWeightedAdvantage_flip, reductionFamilyWeightedAdvantage_single, OrientedReduction.identity,
+        signedAdvantage_oriented_false, signedAdvantage_identity_applyToAdversary] at hOts
       rw [hOtuc, hOtuc] at hOts
-      change advSigned evalOp Dᵢ _ _ = _
+      change signedAdvantage evalOp Dᵢ _ _ = _
       grind
     rw [hEq]; exact Rat.le_refl
   exact Rat.le_trans h1 hchain

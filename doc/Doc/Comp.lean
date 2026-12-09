@@ -5,7 +5,7 @@ import ConstructiveCrypto.Comp.Comp
 import ConstructiveCrypto.Comp.Rand
 import ConstructiveCrypto.Comp.OracleImpl
 import ConstructiveCrypto.Comp.Reduction
-import ConstructiveCrypto.Comp.RedFamily
+import ConstructiveCrypto.Comp.ReductionFamily
 
 open Verso.Genre Manual
 open ConstructiveCrypto
@@ -19,8 +19,8 @@ shortTitle := "Comp & Reductions"
 %%%
 
 Layer 1 defines the core executable language of adversaries and reductions alongside its exact
-finite rational distribution semantics. Keeping the syntactic program layer (`Comp`, `AdvComp`,
-`RedComp`, `OracleReduction`, `WinReduction`, `RedFamily`) strictly free of semantic distributions
+finite rational distribution semantics. Keeping the syntactic program layer (`Comp`, `AdversaryComp`,
+`ReductionComp`, `OracleReduction`, `WinReduction`, `ReductionFamily`) strictly free of semantic distributions
 ensures that every extracted attack program compiles and executes without `Classical.choice`.
 
 # Extended Natural Numbers
@@ -102,29 +102,29 @@ both an exact semantic interpretation (`RandSpec.toDist`) and a runnable `StdGen
 Defined in [`ConstructiveCrypto/Comp/OracleImpl.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Comp/OracleImpl.lean).
 
 An `OracleImpl O` pairs a state type, an initial distribution, and a stateful probabilistic query
-handler in `RState`. Adversaries (`AdvComp Op O Out`) interact with three effect families: oracle
+handler in `RandState`. Adversaries (`AdversaryComp Op O Out`) interact with three effect families: oracle
 queries, explicit finite randomness, and typed primitive operations `Op`. Reduction handlers
-(`RedComp Op O S Out`) additionally carry local reduction state `S`.
+(`ReductionComp Op O S Out`) additionally carry local reduction state `S`.
 
 {docstring OracleImpl}
 
 {docstring OpEval}
 
-{docstring AdvI}
+{docstring AdversaryEffect}
 
-{docstring AdvComp}
+{docstring AdversaryComp}
 
-{docstring AdvQueryLe}
+{docstring AdversaryQueryLe}
 
-{docstring AdvComp.runWithState}
+{docstring AdversaryComp.runWithState}
 
-{docstring AdvComp.run}
+{docstring AdversaryComp.run}
 
-{docstring AdvComp.exec}
+{docstring AdversaryComp.exec}
 
-{docstring RedI}
+{docstring ReductionEffect}
 
-{docstring RedComp}
+{docstring ReductionComp}
 
 # Stateful Oracle Reductions and Dual Action
 
@@ -133,8 +133,8 @@ Defined in [`ConstructiveCrypto/Comp/Reduction.lean`](https://github.com/ma2bd/c
 An `OracleReduction Op O₁ O₂` acts dually:
 * *Semantically on oracles* (`OracleReduction.apply`): transforms an inner oracle `o : OracleImpl O₁`
   into an outer oracle `OracleImpl O₂`.
-* *Syntactically on adversaries* (`OracleReduction.applyToAdv`): transforms an outer adversary
-  `A : AdvComp Op O₂ Out` into an inner adversary `AdvComp Op O₁ Out`.
+* *Syntactically on adversaries* (`OracleReduction.applyToAdversary`): transforms an outer adversary
+  `A : AdversaryComp Op O₂ Out` into an inner adversary `AdversaryComp Op O₁ Out`.
 
 The dual action theorem `OracleReduction.goodDoubleAction` proves that both views produce the exact
 same output distribution. `OrientedReduction` adds an optional bit-flip for symmetric
@@ -145,9 +145,9 @@ winning/search games and combined hybrid reductions.
 
 {docstring OracleReduction.apply}
 
-{docstring OracleReduction.applyToAdv}
+{docstring OracleReduction.applyToAdversary}
 
-{docstring OracleReduction.comp}
+{docstring OracleReduction.compose}
 
 {docstring OracleReduction.goodDoubleAction}
 
@@ -157,28 +157,28 @@ winning/search games and combined hybrid reductions.
 
 {docstring WinReduction}
 
-{docstring WinReduction.applyToAdv}
+{docstring WinReduction.applyToAdversary}
 
 # Reduction Families and Hybrid Combination
 
-Defined in [`ConstructiveCrypto/Comp/RedFamily.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Comp/RedFamily.lean).
+Defined in [`ConstructiveCrypto/Comp/ReductionFamily.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Comp/ReductionFamily.lean).
 
-A `RedFamily Op O₁ O₂` is a finite indexed family of `OrientedReduction`s compiled from a
-multi-step hybrid proof tree. Calling `RedFamily.combine` yields a *single* computable
+A `ReductionFamily Op O₁ O₂` is a finite indexed family of `OrientedReduction`s compiled from a
+multi-step hybrid proof tree. Calling `ReductionFamily.combine` yields a *single* computable
 `WinReduction` that samples a branch index uniformly from `Fin f.weight` at startup and executes
 that branch—preserving exact average advantage and zero-`Classical.choice` constructivity!
-`WinRedFamily` plays the analogous role for winning-game assumptions.
+`WinReductionFamily` plays the analogous role for winning-game assumptions.
 
-{docstring RedFamily}
+{docstring ReductionFamily}
 
-{docstring RedFamily.weight}
+{docstring ReductionFamily.weight}
 
-{docstring RedFamily.select}
+{docstring ReductionFamily.select}
 
-{docstring RedFamily.combine}
+{docstring ReductionFamily.combine}
 
-{docstring WinRedFamily}
+{docstring WinReductionFamily}
 
-{docstring WinRedFamily.weight}
+{docstring WinReductionFamily.weight}
 
-{docstring WinRedFamily.combine}
+{docstring WinReductionFamily.combine}

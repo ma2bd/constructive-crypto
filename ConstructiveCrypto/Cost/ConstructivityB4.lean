@@ -88,20 +88,20 @@ def mapReduction {α β : Type} (B : Printer α) (R : α → β)
 end Printer
 
 /-- Expected unsigned distinguishing advantage of a B.4 randomized printer `B`. -/
-def b4ExpectedUnsignedAdv {OpI I : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
-    (evalOp : OpEval Op) (B : Printer (AdvComp Op O Bool)) (o₁ o₂ : OracleImpl O) : Rat :=
-  B.dist.expect (fun D => advUnsigned evalOp D o₁ o₂)
+def b4ExpectedUnsignedAdvantage {OpI I : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
+    (evalOp : OpEval Op) (B : Printer (AdversaryComp Op O Bool)) (o₁ o₂ : OracleImpl O) : Rat :=
+  B.dist.expect (fun D => unsignedAdvantage evalOp D o₁ o₂)
 
 /-- Unsigned advantage of the overall randomized attack produced by B.4 printer `B`:
 `|E_{D ← B}[Pr[D^{o₁}=1] - Pr[D^{o₂}=1]]|` (averages over `B`, `D`, and game randomness). -/
-def b4OverallAdv {OpI I : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
-    (evalOp : OpEval Op) (B : Printer (AdvComp Op O Bool)) (o₁ o₂ : OracleImpl O) : Rat :=
-  (B.dist.expect (fun D => advSigned evalOp D o₁ o₂)).abs
+def b4OverallAdvantage {OpI I : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
+    (evalOp : OpEval Op) (B : Printer (AdversaryComp Op O Bool)) (o₁ o₂ : OracleImpl O) : Rat :=
+  (B.dist.expect (fun D => signedAdvantage evalOp D o₁ o₂)).abs
 
 /-- Expected winning probability of a B.4 randomized printer `B` in winning game `W`. -/
-def b4WinProb {OpI I : Type} {Op : OracleSpec OpI} {O : OracleSpec I} {Out : Type}
-    (evalOp : OpEval Op) (B : Printer (AdvComp Op O Out)) (W : WinGame O Out) : Rat :=
-  B.dist.expect (fun A => advWin evalOp A W)
+def b4WinProbability {OpI I : Type} {Op : OracleSpec OpI} {O : OracleSpec I} {Out : Type}
+    (evalOp : OpEval Op) (B : Printer (AdversaryComp Op O Out)) (W : WinGame O Out) : Rat :=
+  B.dist.expect (fun A => winProbability evalOp A W)
 
 /-- Helper: expectation commutes with finite `sumRat` over a list. -/
 theorem dist_expect_sumRat {α β : Type} (d : Dist α) (l : List β) (f : β → α → Rat) :
@@ -140,27 +140,27 @@ theorem b4_lift_ind_expected_unsigned {OpI IIdx WIdx I : Type} {Op : OracleSpec 
     {evalOp : OpEval Op} {IndAs : IndAssumptions IIdx} {WinAs : WinAssumptions WIdx}
     {q_b : ENat} {O : OracleSpec I} {o₁ o₂ : OracleImpl O}
     (π : IndProof evalOp IndAs WinAs q_b o₁ o₂)
-    (B : Printer (AdvComp Op O Bool))
-    (hQuery : ∀ D, B.advBound D → AdvQueryLe q_b D) :
+    (B : Printer (AdversaryComp Op O Bool))
+    (hQuery : ∀ D, B.advBound D → AdversaryQueryLe q_b D) :
     let R := compileInd π
-    b4ExpectedUnsignedAdv evalOp B o₁ o₂ ≤
+    b4ExpectedUnsignedAdvantage evalOp B o₁ o₂ ≤
       sumRat (IndAs.indices.map fun j =>
         if hw : 0 < (R.indReds j).weight then
           ((R.indReds j).weight : Rat) *
-            (B.dist.map (R.indAttack j hw).applyToAdv).expect
-              (fun D' => advUnsigned evalOp D' (IndAs.left j) (IndAs.right j))
+            (B.dist.map (R.indAttack j hw).applyToAdversary).expect
+              (fun D' => unsignedAdvantage evalOp D' (IndAs.left j) (IndAs.right j))
         else 0) +
       sumRat (WinAs.indices.map fun ℓ =>
         if hw : 0 < (R.winReds ℓ).weight then
           ((R.winReds ℓ).weight : Rat) *
-            (B.dist.map (R.winAttack ℓ hw).applyToAdv).expect
-              (fun A' => advWin evalOp A' (WinAs.game ℓ))
+            (B.dist.map (R.winAttack ℓ hw).applyToAdversary).expect
+              (fun A' => winProbability evalOp A' (WinAs.game ℓ))
         else 0) +
       R.statLoss := by
   intro R
-  unfold b4ExpectedUnsignedAdv
+  unfold b4ExpectedUnsignedAdvantage
   have hpoint : ∀ D, Dist.inSupport D B.dist →
-      advUnsigned evalOp D o₁ o₂ ≤
+      unsignedAdvantage evalOp D o₁ o₂ ≤
       R.indUnsignedSum evalOp D + R.winSum evalOp D + R.statLoss :=
     fun D hD => computationalSoundness_ind π D (hQuery D (B.support_bound D hD))
   have hmono := dist_expect_mono_support B.dist _ _ hpoint
@@ -169,19 +169,19 @@ theorem b4_lift_ind_expected_unsigned {OpI IIdx WIdx I : Type} {Op : OracleSpec 
       sumRat (IndAs.indices.map fun j =>
         if hw : 0 < (R.indReds j).weight then
           ((R.indReds j).weight : Rat) *
-            (B.dist.map (R.indAttack j hw).applyToAdv).expect
-              (fun D' => advUnsigned evalOp D' (IndAs.left j) (IndAs.right j))
+            (B.dist.map (R.indAttack j hw).applyToAdversary).expect
+              (fun D' => unsignedAdvantage evalOp D' (IndAs.left j) (IndAs.right j))
         else 0) := by
     unfold IndReductionBundle.indUnsignedSum
     rw [dist_expect_sumRat]
     apply sumRat_congr; intro j _
-    unfold redFamilyWeightedAdv IndReductionBundle.indAttack
+    unfold reductionFamilyWeightedAdvantage IndReductionBundle.indAttack
     split
     · next hw =>
       have hrew : (fun D => (((R.indReds j).weight : Rat) *
-          advSigned evalOp (((R.indReds j).combine hw).applyToAdv D) (IndAs.left j) (IndAs.right j)).abs) =
+          signedAdvantage evalOp (((R.indReds j).combine hw).applyToAdversary D) (IndAs.left j) (IndAs.right j)).abs) =
           (fun D => ((R.indReds j).weight : Rat) *
-            advUnsigned evalOp (((R.indReds j).combine hw).applyToAdv D) (IndAs.left j) (IndAs.right j)) := by
+            unsignedAdvantage evalOp (((R.indReds j).combine hw).applyToAdversary D) (IndAs.left j) (IndAs.right j)) := by
         funext D
         exact rat_abs_mul_nonneg (rat_natCast_nonneg _) _
       rw [hrew, Dist.expect_mul_left, Dist.expect_map]
@@ -190,13 +190,13 @@ theorem b4_lift_ind_expected_unsigned {OpI IIdx WIdx I : Type} {Op : OracleSpec 
       sumRat (WinAs.indices.map fun ℓ =>
         if hw : 0 < (R.winReds ℓ).weight then
           ((R.winReds ℓ).weight : Rat) *
-            (B.dist.map (R.winAttack ℓ hw).applyToAdv).expect
-              (fun A' => advWin evalOp A' (WinAs.game ℓ))
+            (B.dist.map (R.winAttack ℓ hw).applyToAdversary).expect
+              (fun A' => winProbability evalOp A' (WinAs.game ℓ))
         else 0) := by
     unfold IndReductionBundle.winSum
     rw [dist_expect_sumRat]
     apply sumRat_congr; intro ℓ _
-    unfold winRedFamilyWeightedAdv IndReductionBundle.winAttack
+    unfold winReductionFamilyWeightedProbability IndReductionBundle.winAttack
     split
     · next hw =>
       rw [Dist.expect_mul_left, Dist.expect_map]
@@ -205,68 +205,68 @@ theorem b4_lift_ind_expected_unsigned {OpI IIdx WIdx I : Type} {Op : OracleSpec 
   exact hmono
 
 /-- **B.4 Constructive Advantage Lifting Theorem (Overall Randomized Printer Advantage)**:
-Bounds `|E_{D ← B}[advSigned D o₁ o₂]|` (averaging over `B`'s randomness, `D`'s randomness,
+Bounds `|E_{D ← B}[signedAdvantage D o₁ o₂]|` (averaging over `B`'s randomness, `D`'s randomness,
 and the game's randomness simultaneously) by the overall randomized advantages of the derived
-printers `B.dist.map (R.indAttack j hw).applyToAdv` and `B.dist.map (R.winAttack ℓ hw).applyToAdv`! -/
+printers `B.dist.map (R.indAttack j hw).applyToAdversary` and `B.dist.map (R.winAttack ℓ hw).applyToAdversary`! -/
 theorem b4_lift_ind_overall {OpI IIdx WIdx I : Type} {Op : OracleSpec OpI}
     {evalOp : OpEval Op} {IndAs : IndAssumptions IIdx} {WinAs : WinAssumptions WIdx}
     {q_b : ENat} {O : OracleSpec I} {o₁ o₂ : OracleImpl O}
     (π : IndProof evalOp IndAs WinAs q_b o₁ o₂)
-    (B : Printer (AdvComp Op O Bool))
-    (hQuery : ∀ D, B.advBound D → AdvQueryLe q_b D) :
+    (B : Printer (AdversaryComp Op O Bool))
+    (hQuery : ∀ D, B.advBound D → AdversaryQueryLe q_b D) :
     let R := compileInd π
-    b4OverallAdv evalOp B o₁ o₂ ≤
+    b4OverallAdvantage evalOp B o₁ o₂ ≤
       sumRat (IndAs.indices.map fun j =>
         if hw : 0 < (R.indReds j).weight then
           ((R.indReds j).weight : Rat) *
-            ((B.dist.map (R.indAttack j hw).applyToAdv).expect
-              (fun D' => advSigned evalOp D' (IndAs.left j) (IndAs.right j))).abs
+            ((B.dist.map (R.indAttack j hw).applyToAdversary).expect
+              (fun D' => signedAdvantage evalOp D' (IndAs.left j) (IndAs.right j))).abs
         else 0) +
       sumRat (WinAs.indices.map fun ℓ =>
         if hw : 0 < (R.winReds ℓ).weight then
           ((R.winReds ℓ).weight : Rat) *
-            (B.dist.map (R.winAttack ℓ hw).applyToAdv).expect
-              (fun A' => advWin evalOp A' (WinAs.game ℓ))
+            (B.dist.map (R.winAttack ℓ hw).applyToAdversary).expect
+              (fun A' => winProbability evalOp A' (WinAs.game ℓ))
         else 0) +
       R.statLoss := by
   intro R
-  unfold b4OverallAdv
+  unfold b4OverallAdvantage
   -- Use `computationalSoundness_ind_core` pointwise and take expectation!
   have hpoint : ∀ D, Dist.inSupport D B.dist →
-      (advSigned evalOp D o₁ o₂ - R.indSignedSum evalOp D).abs ≤
+      (signedAdvantage evalOp D o₁ o₂ - R.indSignedSum evalOp D).abs ≤
       R.winSum evalOp D + R.statLoss :=
     fun D hD => computationalSoundness_ind_core π D (hQuery D (B.support_bound D hD))
-  have htri1 := Dist.abs_expect_le B.dist (fun D => advSigned evalOp D o₁ o₂ - R.indSignedSum evalOp D)
+  have htri1 := Dist.abs_expect_le B.dist (fun D => signedAdvantage evalOp D o₁ o₂ - R.indSignedSum evalOp D)
   have hmono := dist_expect_mono_support B.dist _ _ hpoint
   rw [Dist.expect_sub] at htri1
   rw [Dist.expect_add, Dist.expect_const] at hmono
   have htri2 := rat_abs_add_le
-    (B.dist.expect (fun D => advSigned evalOp D o₁ o₂) - B.dist.expect (fun D => R.indSignedSum evalOp D))
+    (B.dist.expect (fun D => signedAdvantage evalOp D o₁ o₂) - B.dist.expect (fun D => R.indSignedSum evalOp D))
     (B.dist.expect (fun D => R.indSignedSum evalOp D))
-  have hadd : (B.dist.expect (fun D => advSigned evalOp D o₁ o₂) - B.dist.expect (fun D => R.indSignedSum evalOp D)) +
-      B.dist.expect (fun D => R.indSignedSum evalOp D) = B.dist.expect (fun D => advSigned evalOp D o₁ o₂) := by grind
+  have hadd : (B.dist.expect (fun D => signedAdvantage evalOp D o₁ o₂) - B.dist.expect (fun D => R.indSignedSum evalOp D)) +
+      B.dist.expect (fun D => R.indSignedSum evalOp D) = B.dist.expect (fun D => signedAdvantage evalOp D o₁ o₂) := by grind
   rw [hadd] at htri2
   have hind : (B.dist.expect (fun D => R.indSignedSum evalOp D)).abs ≤
       sumRat (IndAs.indices.map fun j =>
         if hw : 0 < (R.indReds j).weight then
           ((R.indReds j).weight : Rat) *
-            ((B.dist.map (R.indAttack j hw).applyToAdv).expect
-              (fun D' => advSigned evalOp D' (IndAs.left j) (IndAs.right j))).abs
+            ((B.dist.map (R.indAttack j hw).applyToAdversary).expect
+              (fun D' => signedAdvantage evalOp D' (IndAs.left j) (IndAs.right j))).abs
         else 0) := by
     unfold IndReductionBundle.indSignedSum
     rw [dist_expect_sumRat]
     have hs := sumRat_abs_le IndAs.indices (fun j =>
-      B.dist.expect (fun D => redFamilyWeightedAdv evalOp (R.indReds j) D (IndAs.left j) (IndAs.right j)))
+      B.dist.expect (fun D => reductionFamilyWeightedAdvantage evalOp (R.indReds j) D (IndAs.left j) (IndAs.right j)))
     have heq : sumRat (IndAs.indices.map fun j =>
-          (B.dist.expect (fun D => redFamilyWeightedAdv evalOp (R.indReds j) D (IndAs.left j) (IndAs.right j))).abs) =
+          (B.dist.expect (fun D => reductionFamilyWeightedAdvantage evalOp (R.indReds j) D (IndAs.left j) (IndAs.right j))).abs) =
         sumRat (IndAs.indices.map fun j =>
           if hw : 0 < (R.indReds j).weight then
             ((R.indReds j).weight : Rat) *
-              ((B.dist.map (R.indAttack j hw).applyToAdv).expect
-                (fun D' => advSigned evalOp D' (IndAs.left j) (IndAs.right j))).abs
+              ((B.dist.map (R.indAttack j hw).applyToAdversary).expect
+                (fun D' => signedAdvantage evalOp D' (IndAs.left j) (IndAs.right j))).abs
           else 0) := by
       apply sumRat_congr; intro j _
-      unfold redFamilyWeightedAdv IndReductionBundle.indAttack
+      unfold reductionFamilyWeightedAdvantage IndReductionBundle.indAttack
       split
       · next hw =>
         rw [Dist.expect_mul_left, rat_abs_mul_nonneg (rat_natCast_nonneg _), Dist.expect_map]
@@ -276,13 +276,13 @@ theorem b4_lift_ind_overall {OpI IIdx WIdx I : Type} {Op : OracleSpec OpI}
       sumRat (WinAs.indices.map fun ℓ =>
         if hw : 0 < (R.winReds ℓ).weight then
           ((R.winReds ℓ).weight : Rat) *
-            (B.dist.map (R.winAttack ℓ hw).applyToAdv).expect
-              (fun A' => advWin evalOp A' (WinAs.game ℓ))
+            (B.dist.map (R.winAttack ℓ hw).applyToAdversary).expect
+              (fun A' => winProbability evalOp A' (WinAs.game ℓ))
         else 0) := by
     unfold IndReductionBundle.winSum
     rw [dist_expect_sumRat]
     apply sumRat_congr; intro ℓ _
-    unfold winRedFamilyWeightedAdv IndReductionBundle.winAttack
+    unfold winReductionFamilyWeightedProbability IndReductionBundle.winAttack
     split
     · next hw => rw [Dist.expect_mul_left, Dist.expect_map]
     · simp

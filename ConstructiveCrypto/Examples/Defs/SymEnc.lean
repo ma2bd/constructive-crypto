@@ -35,7 +35,7 @@ def SymEnc.realOracle {Key Msg Rand Cipher : Type} [ComputableSample Key] [Compu
 /-- Ideal uniform ciphertext oracle: ignores `m` and returns a fresh uniform `c ← Cipher`. -/
 def SymEnc.idealRandOracle (Msg Cipher : Type) [ComputableSample Cipher] :
     OracleImpl (SymEncSpec Msg Cipher) :=
-  statelessImpl (SymEncSpec Msg Cipher) (fun _ => ComputableSample.uniformDist Cipher)
+  OracleImpl.stateless (SymEncSpec Msg Cipher) (fun _ => ComputableSample.uniformDist Cipher)
 
 /-- **IND-CPA-Rand** (real encryption oracle vs uniform random ciphertext oracle). -/
 def IndCpaRand {Key Msg Rand Cipher : Type} [ComputableSample Key] [ComputableSample Rand]

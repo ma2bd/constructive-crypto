@@ -19,18 +19,18 @@ variable {OpI : Type} {Op : OracleSpec OpI} {evalOp : OpEval Op}
 while forwarding `.inl ()` (`getPK`) unchanged. -/
 def pubLorProjectRed (PK M C : Type) (b : Bool) :
     OracleReduction Op (pairSpec Unit PK M (Option C)) (pairSpec Unit PK (M × M) (Option C)) :=
-  statelessRed Op _ _ fun q =>
+  OracleReduction.stateless Op _ _ fun q =>
     match q with
-    | .inl () => queryRed (Sum.inl ())
-    | .inr p  => queryRed (Sum.inr (if b then p.2 else p.1))
+    | .inl () => ReductionComp.query (Sum.inl ())
+    | .inr p  => ReductionComp.query (Sum.inr (if b then p.2 else p.1))
 
 /-- Standalone 0-`Classical.choice` reduction from `OneTimeSecrecy` to `OneTimeUniformCiphertextsPub`. -/
 def otucPub_to_ots_red (PK M C : Type) :
     WinReduction Op (pairSpec Unit PK M (Option C)) (pairSpec Unit PK (M × M) (Option C)) Bool Bool :=
-  (RedFamily.append
-    (RedFamily.single (Op := Op) { red := pubLorProjectRed PK M C false, flip := false })
-    (RedFamily.single (Op := Op) { red := pubLorProjectRed PK M C true,  flip := true  })).combine
-    (by simp [RedFamily.weight])
+  (ReductionFamily.append
+    (ReductionFamily.single (Op := Op) { red := pubLorProjectRed PK M C false, flip := false })
+    (ReductionFamily.single (Op := Op) { red := pubLorProjectRed PK M C true,  flip := true  })).combine
+    (by simp [ReductionFamily.weight])
 
 #audit_constructive otucPub_to_ots_red
 
@@ -69,7 +69,7 @@ def otucPub_to_ots_proof {PK SK M KR ER C : Type}
     by_abstraction (fun p : Unit × (PK × Bool) => p.2)
     refine ⟨?_, ?_⟩
     · simp [PubEnc.otsOracle, PubEnc.otucPubReal, OracleReduction.apply, pubLorProjectRed,
-        statelessRed, Dist.map_bind]
+        OracleReduction.stateless, Dist.map_bind]
       rfl
     · intro q ⟨_, pk, used⟩
       cases q with
@@ -80,40 +80,40 @@ def otucPub_to_ots_proof {PK SK M KR ER C : Type}
 theorem otucPub_to_ots_security {PK SK M KR ER C : Type}
     [ComputableSample KR] [ComputableSample ER] [ComputableSample C]
     (E : PubEnc PK SK M KR ER C)
-    (D : AdvComp Op (pairSpec Unit PK (M × M) (Option C)) Bool) :
-    advUnsigned evalOp D (E.otsOracle false) (E.otsOracle true) ≤
-    (2 : Rat) * advUnsigned evalOp ((otucPub_to_ots_red (Op := Op) PK M C).applyToAdv D)
+    (D : AdversaryComp Op (pairSpec Unit PK (M × M) (Option C)) Bool) :
+    unsignedAdvantage evalOp D (E.otsOracle false) (E.otsOracle true) ≤
+    (2 : Rat) * unsignedAdvantage evalOp ((otucPub_to_ots_red (Op := Op) PK M C).applyToAdversary D)
       E.otucPubReal E.otucPubIdeal := by
   have hs := computationalSoundness_ind (otucPub_to_ots_proof (evalOp := evalOp) E) D
     (Comp.QueryLe.top _ D)
-  let rf : RedFamily Op (pairSpec Unit PK M (Option C)) (pairSpec Unit PK (M × M) (Option C)) :=
-    RedFamily.append
-      (RedFamily.single { red := pubLorProjectRed PK M C false, flip := false })
-      (RedFamily.single { red := pubLorProjectRed PK M C true,  flip := true  })
+  let rf : ReductionFamily Op (pairSpec Unit PK M (Option C)) (pairSpec Unit PK (M × M) (Option C)) :=
+    ReductionFamily.append
+      (ReductionFamily.single { red := pubLorProjectRed PK M C false, flip := false })
+      (ReductionFamily.single { red := pubLorProjectRed PK M C true,  flip := true  })
   have hrw : (compileInd (otucPub_to_ots_proof (evalOp := evalOp) E)).indUnsignedSum evalOp D =
-      (redFamilyWeightedAdv evalOp rf D E.otucPubReal E.otucPubIdeal).abs := by
+      (reductionFamilyWeightedAdvantage evalOp rf D E.otucPubReal E.otucPubIdeal).abs := by
     dsimp only [IndReductionBundle.indUnsignedSum, otucPub_to_ots_proof, compileInd,
-      IndReductionBundle.append, IndReductionBundle.pureLoss, IndReductionBundle.rcomp,
+      IndReductionBundle.append, IndReductionBundle.pureLoss, IndReductionBundle.precompose,
       IndReductionBundle.flip, IndAssumptions.single, IndProof.ofObsEq, IndProof.refl,
       IndProof.reductionTop]
     simp only [List.map_cons, List.map_nil, sumRat_cons, sumRat_nil, ↓reduceDIte,
-      redFamilyWeightedAdv_append, redFamilyWeightedAdv_empty, redFamilyWeightedAdv_rcomp,
-      redFamilyWeightedAdv_flip, redFamilyWeightedAdv_single, OrientedReduction.identity,
-      advSigned_oriented_false, advSigned_oriented_true, advSigned_identity_applyToAdv, rf]
+      reductionFamilyWeightedAdvantage_append, reductionFamilyWeightedAdvantage_empty, reductionFamilyWeightedAdvantage_precompose,
+      reductionFamilyWeightedAdvantage_flip, reductionFamilyWeightedAdvantage_single, OrientedReduction.identity,
+      signedAdvantage_oriented_false, signedAdvantage_oriented_true, signedAdvantage_identity_applyToAdversary, rf]
     have h0 : ∀ x : Rat, x + 0 = x := fun x => by grind
     rw [h0]; congr 1; grind
   have hwin : (compileInd (otucPub_to_ots_proof (evalOp := evalOp) E)).winSum evalOp D = 0 :=
     IndReductionBundle.winSum_empty _ _ _
   have hstat : (compileInd (otucPub_to_ots_proof (evalOp := evalOp) E)).statLoss = 0 := by
     dsimp only [otucPub_to_ots_proof, compileInd, IndReductionBundle.append,
-      IndReductionBundle.pureLoss, IndReductionBundle.rcomp, IndReductionBundle.flip,
+      IndReductionBundle.pureLoss, IndReductionBundle.precompose, IndReductionBundle.flip,
       IndProof.ofObsEq, IndProof.refl, IndProof.reductionTop]
     grind
   rw [hrw, hwin, hstat] at hs
-  have habs := redFamilyWeightedAdv_abs_combine evalOp rf (by simp [rf, RedFamily.weight]) D
+  have habs := reductionFamilyWeightedAdvantage_abs_combine evalOp rf (by simp [rf, ReductionFamily.weight]) D
     E.otucPubReal E.otucPubIdeal
   rw [habs] at hs
-  change advUnsigned evalOp D _ _ ≤ (2 : Rat) * advUnsigned evalOp ((rf.combine _).applyToAdv D) _ _
+  change unsignedAdvantage evalOp D _ _ ≤ (2 : Rat) * unsignedAdvantage evalOp ((rf.combine _).applyToAdversary D) _ _
   have hwt : (rf.weight : Rat) = 2 := rfl
   rw [hwt] at hs
   grind

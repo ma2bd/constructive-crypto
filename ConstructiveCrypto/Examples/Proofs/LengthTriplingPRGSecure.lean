@@ -19,8 +19,8 @@ variable {OpI : Type} {Op : OracleSpec OpI} {evalOp : OpEval Op}
 to get `(c, d)`, and returns `a ++ c ++ d`. -/
 def lengthTripling_red1 {l : Nat} (G : PRG l l) :
     OracleReduction Op (PRGSpec l l) (PRGSpec l (l + l)) :=
-  statelessRed Op (PRGSpec l l) (PRGSpec l (l + l)) fun _ =>
-    (queryRed ()).bind fun ab =>
+  OracleReduction.stateless Op (PRGSpec l l) (PRGSpec l (l + l)) fun _ =>
+    (ReductionComp.query ()).bind fun ab =>
       let (a, b) := bitVecSplit ab
       let (c, d) := bitVecSplit (G.eval b)
       Comp.pure ((a ++ (c ++ d)).cast (by omega))
@@ -30,10 +30,10 @@ def lengthTripling_red1 {l : Nat} (G : PRG l l) :
 def lengthTripling_red2 (l : Nat) :
     OracleReduction Op (PRGSpec l l) (PRGSpec l (l + l)) where
   stateType := BitVec l
-  initialState := sampleAdv (BitVec l)
+  initialState := AdversaryComp.sample (BitVec l)
   queries _ :=
-    getRed.bind fun a =>
-    (queryRed ()).bind fun cd =>
+    ReductionComp.get.bind fun a =>
+    (ReductionComp.query ()).bind fun cd =>
       let (c, d) := bitVecSplit cd
       Comp.pure ((a ++ (c ++ d)).cast (by omega))
 
@@ -41,10 +41,10 @@ def lengthTripling_red2 (l : Nat) :
 length-tripling PRG proof (uniformly picks between `R₁` and `R₂`). -/
 def lengthTriplingPRG_red {l : Nat} (G : PRG l l) :
     WinReduction Op (PRGSpec l l) (PRGSpec l (l + l)) Bool Bool :=
-  (RedFamily.append
-    (RedFamily.single (Op := Op) { red := lengthTripling_red1 G, flip := false })
-    (RedFamily.single (Op := Op) { red := lengthTripling_red2 l, flip := false })).combine
-    (by simp [RedFamily.weight])
+  (ReductionFamily.append
+    (ReductionFamily.single (Op := Op) { red := lengthTripling_red1 G, flip := false })
+    (ReductionFamily.single (Op := Op) { red := lengthTripling_red2 l, flip := false })).combine
+    (by simp [ReductionFamily.weight])
 
 #audit_constructive lengthTriplingPRG_red
 
@@ -66,26 +66,26 @@ def lengthTriplingPRG_proof {l : Nat} (G : PRG l l) :
     · rfl
     · intro _ seed
       simp [PRG.realOracle, lengthTriplingPRG, OracleReduction.apply, lengthTripling_red1,
-        statelessRed, evalRed_bind]
+        OracleReduction.stateless, evalReduction_bind]
       rfl
   · -- Hop 3: `R₁ ◇ G.idealOracle ≈ R₂ ◇ G.realOracle`
     by_abstraction (fun p : Unit × BitVec (l + l) => bitVecSplit p.2)
     refine ⟨?_, ?_⟩
-    · simp only [OracleReduction.apply, lengthTripling_red1, lengthTripling_red2, statelessRed,
-        PRG.idealOracle, PRG.realOracle, OracleReduction.evalAdvState, evalAdvState_sampleAdv,
+    · simp only [OracleReduction.apply, lengthTripling_red1, lengthTripling_red2, OracleReduction.stateless,
+        PRG.idealOracle, PRG.realOracle, OracleReduction.evalAdversaryState, evalAdversaryState_sample,
         ComputableSample.uniformDist_bitVec, Dist.map_bind, Dist.map_pure]
       change (Dist.uniformBitVec (l + l)).map bitVecSplit = _
       rw [uniformBitVec_map_split l l, dist_bind_map_comm]
     · intro _ ⟨_, ab⟩
-      simp [OracleReduction.apply, lengthTripling_red1, lengthTripling_red2, statelessRed,
-        PRG.idealOracle, PRG.realOracle, evalRed_bind]
+      simp [OracleReduction.apply, lengthTripling_red1, lengthTripling_red2, OracleReduction.stateless,
+        PRG.idealOracle, PRG.realOracle, evalReduction_bind]
   · -- Hop 5: `R₂ ◇ G.idealOracle ≈ idealOracle l (l + l)`
     by_abstraction (fun p : BitVec l × BitVec (l + l) =>
       let (c, d) := bitVecSplit p.2
       (p.1 ++ (c ++ d)).cast (by omega))
     refine ⟨?_, ?_⟩
     · simp only [OracleReduction.apply, lengthTripling_red2, PRG.idealOracle,
-        evalAdvState_sampleAdv, ComputableSample.uniformDist_bitVec, Dist.map_bind, Dist.map_map]
+        evalAdversaryState_sample, ComputableSample.uniformDist_bitVec, Dist.map_bind, Dist.map_map]
       have hcast : ∀ (a : BitVec l) (cd : BitVec (l + l)),
           (a ++ ((bitVecSplit cd).1 ++ (bitVecSplit cd).2)).cast (by omega : l + (l + l) = l + (l + l)) =
           a ++ cd := fun a cd => by
@@ -99,43 +99,43 @@ def lengthTriplingPRG_proof {l : Nat} (G : PRG l l) :
       rw [hfn, dist_bind_map_comm]
       exact Dist.uniformBitVec_append l (l + l)
     · intro _ ⟨a, cd⟩
-      simp [OracleReduction.apply, lengthTripling_red2, PRG.idealOracle, evalRed_bind]
+      simp [OracleReduction.apply, lengthTripling_red2, PRG.idealOracle, evalReduction_bind]
 
 /-- Concrete exact security theorem: for every distinguisher `D`, the unsigned advantage against
-`lengthTriplingPRG G` is at most `2 * advUnsigned (lengthTriplingPRG_red G |>.applyToAdv D) G`. -/
+`lengthTriplingPRG G` is at most `2 * unsignedAdvantage (lengthTriplingPRG_red G |>.applyToAdversary D) G`. -/
 theorem lengthTriplingPRG_security {l : Nat} (G : PRG l l)
-    (D : AdvComp Op (PRGSpec l (l + l)) Bool) :
-    advUnsigned evalOp D (lengthTriplingPRG G).realOracle (PRG.idealOracle l (l + l)) ≤
-    (2 : Rat) * advUnsigned evalOp ((lengthTriplingPRG_red (Op := Op) G).applyToAdv D)
+    (D : AdversaryComp Op (PRGSpec l (l + l)) Bool) :
+    unsignedAdvantage evalOp D (lengthTriplingPRG G).realOracle (PRG.idealOracle l (l + l)) ≤
+    (2 : Rat) * unsignedAdvantage evalOp ((lengthTriplingPRG_red (Op := Op) G).applyToAdversary D)
       G.realOracle (PRG.idealOracle l l) := by
   have hs := computationalSoundness_ind (lengthTriplingPRG_proof (evalOp := evalOp) G) D
     (Comp.QueryLe.top _ D)
-  let rf : RedFamily Op (PRGSpec l l) (PRGSpec l (l + l)) :=
-    RedFamily.append
-      (RedFamily.single { red := lengthTripling_red1 G, flip := false })
-      (RedFamily.single { red := lengthTripling_red2 l, flip := false })
+  let rf : ReductionFamily Op (PRGSpec l l) (PRGSpec l (l + l)) :=
+    ReductionFamily.append
+      (ReductionFamily.single { red := lengthTripling_red1 G, flip := false })
+      (ReductionFamily.single { red := lengthTripling_red2 l, flip := false })
   have hrw : (compileInd (lengthTriplingPRG_proof (evalOp := evalOp) G)).indUnsignedSum evalOp D =
-      (redFamilyWeightedAdv evalOp rf D G.realOracle (PRG.idealOracle l l)).abs := by
+      (reductionFamilyWeightedAdvantage evalOp rf D G.realOracle (PRG.idealOracle l l)).abs := by
     dsimp only [IndReductionBundle.indUnsignedSum, lengthTriplingPRG_proof, compileInd,
-      IndReductionBundle.append, IndReductionBundle.pureLoss, IndReductionBundle.rcomp,
+      IndReductionBundle.append, IndReductionBundle.pureLoss, IndReductionBundle.precompose,
       SecurePRGAssumptions, IndAssumptions.single, IndProof.ofObsEq, IndProof.reductionTop]
     simp only [List.map_cons, List.map_nil, sumRat_cons, sumRat_nil, ↓reduceDIte,
-      redFamilyWeightedAdv_append, redFamilyWeightedAdv_empty, redFamilyWeightedAdv_rcomp,
-      redFamilyWeightedAdv_single, OrientedReduction.identity, advSigned_oriented_false,
-      advSigned_identity_applyToAdv, rf]
+      reductionFamilyWeightedAdvantage_append, reductionFamilyWeightedAdvantage_empty, reductionFamilyWeightedAdvantage_precompose,
+      reductionFamilyWeightedAdvantage_single, OrientedReduction.identity, signedAdvantage_oriented_false,
+      signedAdvantage_identity_applyToAdversary, rf]
     have h0 : ∀ x : Rat, x + 0 = x := fun x => by grind
     rw [h0]; congr 1; grind
   have hwin : (compileInd (lengthTriplingPRG_proof (evalOp := evalOp) G)).winSum evalOp D = 0 :=
     IndReductionBundle.winSum_empty _ _ _
   have hstat : (compileInd (lengthTriplingPRG_proof (evalOp := evalOp) G)).statLoss = 0 := by
     dsimp only [lengthTriplingPRG_proof, compileInd, IndReductionBundle.append,
-      IndReductionBundle.pureLoss, IndReductionBundle.rcomp, IndProof.ofObsEq, IndProof.reductionTop]
+      IndReductionBundle.pureLoss, IndReductionBundle.precompose, IndProof.ofObsEq, IndProof.reductionTop]
     grind
   rw [hrw, hwin, hstat] at hs
-  have habs := redFamilyWeightedAdv_abs_combine evalOp rf (by simp [rf, RedFamily.weight]) D
+  have habs := reductionFamilyWeightedAdvantage_abs_combine evalOp rf (by simp [rf, ReductionFamily.weight]) D
     G.realOracle (PRG.idealOracle l l)
   rw [habs] at hs
-  change advUnsigned evalOp D _ _ ≤ (2 : Rat) * advUnsigned evalOp ((rf.combine _).applyToAdv D) _ _
+  change unsignedAdvantage evalOp D _ _ ≤ (2 : Rat) * unsignedAdvantage evalOp ((rf.combine _).applyToAdversary D) _ _
   have hwt : (rf.weight : Rat) = 2 := rfl
   rw [hwt] at hs
   grind

@@ -10,8 +10,8 @@ Verifies two invariants across the entire library:
 1. **Zero unsound / incomplete axioms everywhere**: no `sorryAx`, `Lean.ofReduceBool`,
    or `Lean.trustCompiler` anywhere in `ConstructiveCrypto.*`.
 2. **Zero `Classical.choice` in the executable reduction layer**: every syntactic program
-   and reduction combinator (`Comp`, `AdvComp.exec`, `OracleReduction` syntactic combinators,
-   `OrientedReduction`, `WinReduction`, `RedFamily`, `WinRedFamily`, `combine`, and every
+   and reduction combinator (`Comp`, `AdversaryComp.exec`, `OracleReduction` syntactic combinators,
+   `OrientedReduction`, `WinReduction`, `ReductionFamily`, `WinReductionFamily`, `combine`, and every
    standalone extracted reduction `*_red`) depends on ZERO `Classical.choice`.
    (Note: Lean 4 core's `Rat.add` used inside semantic `Dist` expectations uses `Classical.choice`
    internally for `coprime` proofs; keeping all executable reduction code in the syntactic `Comp`
@@ -28,25 +28,26 @@ private def forbiddenConstructive : List Name :=
 
 private def syntacticOracleReductionNames : List Name :=
   [ ``ConstructiveCrypto.OracleReduction.identity
-  , ``ConstructiveCrypto.OracleReduction.liftAdv
+  , ``ConstructiveCrypto.OracleReduction.stateless
+  , ``ConstructiveCrypto.OracleReduction.liftAdversary
   , ``ConstructiveCrypto.OracleReduction.lowerState
-  , ``ConstructiveCrypto.OracleReduction.applyToAdvWithState
-  , ``ConstructiveCrypto.OracleReduction.applyToAdv
+  , ``ConstructiveCrypto.OracleReduction.applyToAdversaryWithState
+  , ``ConstructiveCrypto.OracleReduction.applyToAdversary
   , ``ConstructiveCrypto.OracleReduction.mapState
   , ``ConstructiveCrypto.OracleReduction.liftStateRight
-  , ``ConstructiveCrypto.OracleReduction.liftRedThrough
-  , ``ConstructiveCrypto.OracleReduction.comp
+  , ``ConstructiveCrypto.OracleReduction.liftReductionThrough
+  , ``ConstructiveCrypto.OracleReduction.compose
   ]
 
 private def isConstructiveTarget (n : Name) : Bool :=
   let s := n.toString
   syntacticOracleReductionNames.contains n ||
-  n == ``ConstructiveCrypto.AdvComp.exec ||
+  n == ``ConstructiveCrypto.AdversaryComp.exec ||
   s.startsWith "ConstructiveCrypto.Comp." ||
   s.startsWith "ConstructiveCrypto.OrientedReduction." ||
   s.startsWith "ConstructiveCrypto.WinReduction." ||
-  s.startsWith "ConstructiveCrypto.RedFamily." ||
-  s.startsWith "ConstructiveCrypto.WinRedFamily." ||
+  s.startsWith "ConstructiveCrypto.ReductionFamily." ||
+  s.startsWith "ConstructiveCrypto.WinReductionFamily." ||
   s.endsWith "_red"
 
 #eval show CoreM Unit from do
