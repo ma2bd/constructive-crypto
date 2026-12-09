@@ -17,6 +17,7 @@ import ConstructiveCrypto.Cost.ConstructivityB4
 import ConstructiveCrypto.Tactic.GameHopping
 import ConstructiveCrypto.Examples.Defs
 import ConstructiveCrypto.Examples.Proofs
+import ConstructiveCrypto.Examples.Showcases
 
 /-!
 # ConstructiveCrypto
