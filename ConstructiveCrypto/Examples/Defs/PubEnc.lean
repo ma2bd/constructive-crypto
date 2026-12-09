@@ -126,6 +126,61 @@ instance (n : Nat) : FiniteCyclicGroup (AddCyclicGroup n) where
     congr 1; apply Fin.ext; dsimp
     rw [Nat.mul_mod_mod]
 
+/-- A finite cyclic group of prime order (`1 < order` and every nonzero residue `a ∈ {1, ..., order - 1}`
+has a multiplicative inverse modulo `order`), together with the exponent addition law
+`g^(a + b) = g^a * g^b`. Required for Bellare–Boldyreva–Micali random-self-reducibility of DDH. -/
+class PrimeOrderCyclicGroup (G : Type) extends FiniteCyclicGroup G where
+  /-- Exponent addition law on the generator: `g^(a + b) = g^a * g^b`. -/
+  pow_add      : ∀ a b : Nat, pow gen (a + b) = mul (pow gen a) (pow gen b)
+  /-- Group order is strictly greater than `1`. -/
+  one_lt_order : 1 < order
+  /-- Every nonzero residue modulo `order` has a multiplicative inverse modulo `order` (primality). -/
+  mul_inv_mod  : ∀ a : Nat, 0 < a → a < order → ∃ inv : Nat, (a * inv) % order = 1
+
+/-- `AddCyclicGroup 6` has prime order `7`. -/
+instance : PrimeOrderCyclicGroup (AddCyclicGroup 6) where
+  pow_add a b := by
+    change AddCyclicGroup.mk ⟨(1 % 7 * (a + b)) % 7, _⟩ =
+      AddCyclicGroup.mk ⟨((1 % 7 * a) % 7 + (1 % 7 * b) % 7) % 7, _⟩
+    congr 1; apply Fin.ext; dsimp
+    rw [Nat.mod_add_mod, Nat.add_mod_mod, Nat.mul_add]
+  one_lt_order := by decide
+  mul_inv_mod a hpos hlt := by
+    change a < 7 at hlt
+    match a with
+    | 1 => exact ⟨1, by decide⟩
+    | 2 => exact ⟨4, by decide⟩
+    | 3 => exact ⟨5, by decide⟩
+    | 4 => exact ⟨2, by decide⟩
+    | 5 => exact ⟨3, by decide⟩
+    | 6 => exact ⟨6, by decide⟩
+    | 0 => omega
+    | _ + 7 => omega
+
+/-- `AddCyclicGroup 10` has prime order `11`. -/
+instance : PrimeOrderCyclicGroup (AddCyclicGroup 10) where
+  pow_add a b := by
+    change AddCyclicGroup.mk ⟨(1 % 11 * (a + b)) % 11, _⟩ =
+      AddCyclicGroup.mk ⟨((1 % 11 * a) % 11 + (1 % 11 * b) % 11) % 11, _⟩
+    congr 1; apply Fin.ext; dsimp
+    rw [Nat.mod_add_mod, Nat.add_mod_mod, Nat.mul_add]
+  one_lt_order := by decide
+  mul_inv_mod a hpos hlt := by
+    change a < 11 at hlt
+    match a with
+    | 1 => exact ⟨1, by decide⟩
+    | 2 => exact ⟨6, by decide⟩
+    | 3 => exact ⟨4, by decide⟩
+    | 4 => exact ⟨3, by decide⟩
+    | 5 => exact ⟨9, by decide⟩
+    | 6 => exact ⟨2, by decide⟩
+    | 7 => exact ⟨8, by decide⟩
+    | 8 => exact ⟨7, by decide⟩
+    | 9 => exact ⟨5, by decide⟩
+    | 10 => exact ⟨10, by decide⟩
+    | 0 => omega
+    | _ + 11 => omega
+
 /-! ### Decisional Diffie–Hellman (`DecisionalDH`) -/
 
 /-- Oracle specification for DDH: single query `()` returns `(g^a, g^b, g^z)`. -/
