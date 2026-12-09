@@ -18,7 +18,7 @@ set_option pp.rawOnError true
 shortTitle := "Comp & Reductions"
 %%%
 
-Layer 1 defines the core executable language of adversaries and reductions alongside its exact
+The Computation Layer defines the core executable language of adversaries and reductions alongside its exact
 finite rational distribution semantics. Keeping the syntactic program layer (`Comp`, `AdversaryComp`,
 `ReductionComp`, `OracleReduction`, `WinReduction`, `ReductionFamily`) strictly free of semantic distributions
 ensures that every extracted attack program compiles and executes without `Classical.choice`.

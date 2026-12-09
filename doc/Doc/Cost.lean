@@ -13,7 +13,7 @@ set_option pp.rawOnError true
 shortTitle := "Cost & B.4 Lifting"
 %%%
 
-Layer 4 directly mechanizes Appendices B.6 and B.4 of Bernstein–Lange (2012/318):
+The Cost Layer directly mechanizes Appendices B.6 and B.4 of Bernstein–Lange (2012/318):
 * *Pluggable Cost Algebras (B.6)*: instead of hard-coding polynomial time or a single RAM model,
   every cost proof is parameterized by an arbitrary ordered monoid `ResourceAlgebra R` (instantiated
   for query counts `Nat`, `RAMCost`, and Bernstein–Lange's `ATCost` = area × time).

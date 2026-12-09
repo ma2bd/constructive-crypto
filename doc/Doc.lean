@@ -52,22 +52,22 @@ To reconcile *executable constructivity* (Bernstein–Lange B.4/B.7) with *ergon
   randomized adversary printers (`b4_lift_ind_expected_unsigned`, `b4_lift_ind_overall`), and
   tracks pluggable resource bounds (`Nat` queries, `RAMCost`, `ATCost`).
 
-Across this boundary, the library is organized into five stacked module layers (documented in the
+Across this boundary, the library is organized into five module layers (documented in the
 first five chapters below):
 
-* *Layer 1 (`ConstructiveCrypto/Comp/`)*: Computable oracle computations, explicit finite
+* *Computation Layer (`ConstructiveCrypto/Comp/`)*: Computable oracle computations, explicit finite
   randomness, stateful oracle reductions, choice-free hybrid reduction families, and the `Dist`
   type. (All syntactic reduction definitions here live in the zero-`Classical.choice` Executable
   Reduction Tier.)
-* *Layer 2 (`ConstructiveCrypto/Semantics/`)*: Indistinguishability and winning games, exact
+* *Semantics Layer (`ConstructiveCrypto/Semantics/`)*: Indistinguishability and winning games, exact
   rational advantages, quantitative observational closeness (`ObsClose`), state abstractions,
   statistical couplings, and Identical-Until-Bad.
-* *Layer 3 (`ConstructiveCrypto/Calculus/`)*: Proof-carrying game-hopping trees (`IndProof`,
+* *Calculus Layer (`ConstructiveCrypto/Calculus/`)*: Proof-carrying game-hopping trees (`IndProof`,
   `WinProof`), modular substitution (`IndProof.subst`), reduction compilers (`compileInd`,
   `compileWin`), computational soundness, and constructive disjunction.
-* *Layer 4 (`ConstructiveCrypto/Cost/`)*: Pluggable `ResourceAlgebra` cost models (Appendix B.6:
+* *Cost Layer (`ConstructiveCrypto/Cost/`)*: Pluggable `ResourceAlgebra` cost models (Appendix B.6:
   query count, `RAMCost`, `ATCost`) and randomized `Printer` lifting (Appendix B.4).
-* *Layer 5 (`ConstructiveCrypto/Tactic/`)*: Game-hopping proof tactics (`game_hopping`,
+* *Tactics Layer (`ConstructiveCrypto/Tactic/`)*: Game-hopping proof tactics (`game_hopping`,
   `by_abstraction`, `by_rand_abstraction`, `game_hopping_until_bad`) and constructivity auditing
   (`#audit_constructive` and `Audit.lean`).
 

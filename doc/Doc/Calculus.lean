@@ -15,7 +15,7 @@ set_option pp.rawOnError true
 shortTitle := "Calculus & Soundness"
 %%%
 
-Layer 3 is the heart of `ConstructiveCrypto`: proof trees (`IndProof` and `WinProof`) live in
+The Calculus Layer is the heart of `ConstructiveCrypto`: proof trees (`IndProof` and `WinProof`) live in
 `Type` (not `Prop`) so that every derivation *compiles* directly into explicit reduction families
 (`compileInd`, `compileWin`) while guaranteeing machine-checked computational soundness and
 Bernstein–Lange constructive disjunction!

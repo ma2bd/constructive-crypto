@@ -78,7 +78,7 @@ This section documents the four foundational design decisions and why each alter
 
 ```mermaid
 flowchart TD
-    subgraph L1["Layer 1: Computable Program Syntax (Type 0, ZERO Classical.choice)"]
+    subgraph L1["Computation Layer (Type 0, ZERO Classical.choice)"]
         Rand["RandSpec (uniformFin)"]
         Ops["OpSpec (typed primitive ops)"]
         Prog["Comp Op O α (computable FreeM)"]
@@ -86,27 +86,27 @@ flowchart TD
         Fam["ReductionFamily & ReductionBundle"]
     end
 
-    subgraph L2["Layer 2: Denotational Semantics (noncomputable, Prop-only proofs)"]
+    subgraph L2["Semantics Layer (noncomputable, Prop-only proofs)"]
         PMF["RandState S = StateT S PMF"]
         Game["Game: IndGame | WinGame"]
         Obs["ObsEq / ObsEqBounded / ObsClose δ / UntilBad"]
         Abs["State Abstraction (det, rand, bounded, upto-bad)"]
     end
 
-    subgraph L3["Layer 3: Game-Hopping Calculus & Compilation"]
+    subgraph L3["Calculus Layer (Game-Hopping & Compilation)"]
         Tree["ProofTree (Ind & Win chains, longSequence, untilBad)"]
         Comp["compile : ProofTree → ReductionBundle (computable)"]
         Sub["substAssumption (compositional proof chaining)"]
         Sound["computationalSoundness (B.6 Probability Theorem)"]
     end
 
-    subgraph L4["Layer 4: Cost Models & B.4 Constructivity (B.6 Cost Theorem)"]
+    subgraph L4["Cost Layer (Cost Models & B.4 Constructivity)"]
         Res["ResourceAlgebra (Query, Rand, RAM, NAND, AT)"]
         Cost["Static & Dynamic Cost Bounds on ReductionBundle"]
         B4["B.4 Printer Lifting (s_B, c_B, c_A)-Constructive Security"]
     end
 
-    subgraph L5["Layer 5: Tactics & Audit Tooling"]
+    subgraph L5["Tactics Layer (Tactics & Audit Tooling)"]
         GH["game_hopping / by_abstraction / by_rand_abstraction / until_bad"]
         Ext["def_reduction (emits zero-axiom def + soundness theorem)"]
         Aud["#audit_constructive (CollectAxioms verification)"]
@@ -123,9 +123,9 @@ flowchart TD
 
 ---
 
-## 4. Layer 1: Computable Program & Reduction Syntax
+## 4. Computation Layer: Computable Program & Reduction Syntax
 
-Everything in Layer 1 is **strictly computable** (never marked `noncomputable`, lives in `Type 0` wherever possible, and contains no `PMF`, `ℝ`, or `Classical.choice`).
+Everything in the Computation Layer is **strictly computable** (never marked `noncomputable`, lives in `Type 0` wherever possible, and contains no `PMF`, `ℝ`, or `Classical.choice`).
 
 ### 4.1 Oracle Specifications & Computable Randomness
 
@@ -275,9 +275,9 @@ From any `bundle : ReductionBundle`, we immediately obtain:
 
 ---
 
-## 5. Layer 2: Denotational Semantics, Games & Equivalence
+## 5. Semantics Layer: Denotational Semantics, Games & Equivalence
 
-Layer 2 is allowed to be `noncomputable` (Mathlib `PMF`, `ENNReal`, `ℝ`) because it is used **only** for specifying games and proving `Prop` theorems—never inside reduction code.
+The Semantics Layer is allowed to be `noncomputable` (Mathlib `PMF`, `ENNReal`, `ℝ`) because it is used **only** for specifying games and proving `Prop` theorems—never inside reduction code.
 
 ### 5.1 Semantic Evaluation & `goodDoubleAction`
 
@@ -349,7 +349,7 @@ $$
 
 ---
 
-## 6. Layer 3: Game-Hopping Proof Calculus & Soundness Theorem
+## 6. Calculus Layer: Game-Hopping Proof Calculus & Soundness Theorem
 
 ### 6.1 Query-Aware Proof Trees (`IndProof` and `WinProof`)
 
@@ -445,7 +445,7 @@ $$
 
 ---
 
-## 7. Layer 4: Pluggable Cost Models & B.4 Constructivity (B.6 Cost Half)
+## 7. Cost Layer: Pluggable Cost Models & B.4 Constructivity (B.6 Cost Half)
 
 Following Bernstein–Lange Appendix B.6, cost analysis is completely decoupled from the probability theorem above.
 
@@ -509,7 +509,7 @@ $$
 
 ---
 
-## 8. Layer 5: Tactics, Zero-Axiom Extraction & Audit Tooling
+## 8. Tactics Layer: Tactics, Zero-Axiom Extraction & Audit Tooling
 
 ### 8.1 Avoiding Kernel Axiom Contamination (`def_reduction` + `#audit_constructive`)
 
@@ -587,7 +587,7 @@ ConstructiveCrypto/
 
 All five milestones (M1–M5) are implemented, verified with zero `sorry` and zero warnings (`weak.warningAsError := true`), and documented in the live Verso manual under `doc/`. Two refinements made the implementation even cleaner than the initial blueprint:
 
-1. **Zero Mathlib (`Dist α` over `Rat` + Computable `FiniteCyclicGroup`):** Instead of pulling in Mathlib's `PMF`, `ENNReal`, `ℝ`, and `Group`, Layer 2 uses an exact finite discrete rational distribution type `Dist α` built directly on Lean 4 core's `Rat` (`ConstructiveCrypto/Comp/Dist.lean`), paired with a lightweight computable `FiniteCyclicGroup` class (plus concrete `AddCyclicGroup n` for runtime testing). This yields fast builds, exact rational advantage arithmetic, and zero external dependencies.
+1. **Zero Mathlib (`Dist α` over `Rat` + Computable `FiniteCyclicGroup`):** Instead of pulling in Mathlib's `PMF`, `ENNReal`, `ℝ`, and `Group`, the Semantics Layer uses an exact finite discrete rational distribution type `Dist α` built directly on Lean 4 core's `Rat` (`ConstructiveCrypto/Comp/Dist.lean`), paired with a lightweight computable `FiniteCyclicGroup` class (plus concrete `AddCyclicGroup n` for runtime testing). This yields fast builds, exact rational advantage arithmetic, and zero external dependencies.
 2. **Exact Constructivity Boundary (`Audit.lean`):** Because Lean 4 core's `Rat.add` / `Rat.mul` use `Classical.choice` internally for `coprime` proofs in `Init.Data.Rat.Basic`, semantic `Dist` expressions mention `Classical.choice` while every executable program and reduction (`Comp.*`, `AdversaryComp.exec`, syntactic `OracleReduction.*`, `OrientedReduction.*`, `WinReduction.*`, `ReductionFamily.*`, `WinReductionFamily.*`, and every standalone `*_red` reduction) is verified by both `#audit_constructive` and `lake env lean Audit.lean` to depend on **zero `Classical.choice`**.
 3. **Actual Module Layout:**
    - `ConstructiveCrypto/Comp/{ENat,Dist,Comp,Rand,OracleImpl,Reduction,ReductionFamily}.lean`

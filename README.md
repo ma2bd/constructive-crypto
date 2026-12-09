@@ -30,11 +30,11 @@ lake env lean Audit.lean
 
 | Layer | Directory | Purpose |
 |---|---|---|
-| **Layer 1: Computable Core** | `ConstructiveCrypto/Comp/` | `ENat`, exact finite rational `Dist`, free oracle monad `Comp`, `RandOp` / `ComputableSample`, `OracleImpl`, `AdversaryComp` (+ runnable `AdversaryComp.exec`), `OracleReduction`, `OrientedReduction`, `WinReduction`, `ReductionFamily` / `WinReductionFamily` (`combine` with zero `Classical.choice`) |
-| **Layer 2: Semantics** | `ConstructiveCrypto/Semantics/` | `IndGame`, `WinGame`, `signedAdvantage` / `unsignedAdvantage` / `winProbability`, quantitative `ObsClose δ`, deterministic / probabilistic / bounded state abstractions (`CorrectAbstraction`, `CorrectAbstractionBind`, `CorrectAbstractionBounded`), `StatisticalCoupling`, `UntilBadSpec` / `BadEventCoupling` (Fundamental Lemma) |
-| **Layer 3: Proof-Tree Calculus** | `ConstructiveCrypto/Calculus/` | `IndAssumptions`, `WinAssumptions`, `IndProof` (with `IndProof.subst` modular composition and `IndProof.hybrid`), `WinProof`, `compileInd`, `compileWin`, `computationalSoundness_ind`, `constructive_disjunction_ind`, `computationalSoundness_win` |
-| **Layer 4: Cost & B.4 Lifting** | `ConstructiveCrypto/Cost/` | Pluggable `ResourceAlgebra` (`Nat`, `RAMCost`, `ATCost` with `ATCost.product_mono`), `CostModel`, `oracleReduction_costBound`, `reductionFamily_combine_costBound`, B.4 `Printer` lifting (`b4_lift_ind_expected_unsigned`, `b4_lift_ind_overall`) |
-| **Layer 5: Tactics & Audit** | `ConstructiveCrypto/Tactic/` & `Audit.lean` | `obs_eq`, `obs_eq_bounded`, `by_abstraction`, `by_rand_abstraction`, `game_hopping`, `game_hopping_reduce_assumption`, `game_hopping_until_bad`, `#audit_constructive`, and whole-library `Audit.lean` |
+| **Computation Layer** | `ConstructiveCrypto/Comp/` | `ENat`, exact finite rational `Dist`, free oracle monad `Comp`, `RandOp` / `ComputableSample`, `OracleImpl`, `AdversaryComp` (+ runnable `AdversaryComp.exec`), `OracleReduction`, `OrientedReduction`, `WinReduction`, `ReductionFamily` / `WinReductionFamily` (`combine` with zero `Classical.choice`) |
+| **Semantics Layer** | `ConstructiveCrypto/Semantics/` | `IndGame`, `WinGame`, `signedAdvantage` / `unsignedAdvantage` / `winProbability`, quantitative `ObsClose δ`, deterministic / probabilistic / bounded state abstractions (`CorrectAbstraction`, `CorrectAbstractionBind`, `CorrectAbstractionBounded`), `StatisticalCoupling`, `UntilBadSpec` / `BadEventCoupling` (Fundamental Lemma) |
+| **Calculus Layer** | `ConstructiveCrypto/Calculus/` | `IndAssumptions`, `WinAssumptions`, `IndProof` (with `IndProof.subst` modular composition and `IndProof.hybrid`), `WinProof`, `compileInd`, `compileWin`, `computationalSoundness_ind`, `constructive_disjunction_ind`, `computationalSoundness_win` |
+| **Cost Layer** | `ConstructiveCrypto/Cost/` | Pluggable `ResourceAlgebra` (`Nat`, `RAMCost`, `ATCost` with `ATCost.product_mono`), `CostModel`, `oracleReduction_costBound`, `reductionFamily_combine_costBound`, B.4 `Printer` lifting (`b4_lift_ind_expected_unsigned`, `b4_lift_ind_overall`) |
+| **Tactics Layer** | `ConstructiveCrypto/Tactic/` & `Audit.lean` | `obs_eq`, `obs_eq_bounded`, `by_abstraction`, `by_rand_abstraction`, `game_hopping`, `game_hopping_reduce_assumption`, `game_hopping_until_bad`, `#audit_constructive`, and whole-library `Audit.lean` |
 
 ---
 

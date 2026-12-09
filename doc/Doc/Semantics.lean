@@ -14,7 +14,7 @@ set_option pp.rawOnError true
 shortTitle := "Semantics & ObsClose"
 %%%
 
-Layer 2 defines cryptographic security games (`IndGame` and `WinGame`), exact signed/unsigned
+The Semantics Layer defines cryptographic security games (`IndGame` and `WinGame`), exact signed/unsigned
 distinguishing advantages, quantitative observational closeness (`ObsClose`), deterministic and
 probabilistic state-abstraction lemmas, quantitative statistical couplings, and the Fundamental
 Lemma of Game-Playing (`UntilBadSpec` / `BadEventCoupling`).

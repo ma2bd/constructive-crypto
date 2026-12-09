@@ -12,7 +12,7 @@ set_option pp.rawOnError true
 shortTitle := "Tactics & Audit"
 %%%
 
-Layer 5 provides Hopscotch-parity game-hopping proof automation together with compile-time and
+The Tactics Layer provides Hopscotch-parity game-hopping proof automation together with compile-time and
 whole-repository constructivity auditing.
 
 # Game-Hopping Tactics
