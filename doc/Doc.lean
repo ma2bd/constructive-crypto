@@ -104,9 +104,11 @@ Three explicit scope boundaries apply:
   non-restartable state cannot execute both simultaneously; choosing one randomly adds a factor-of-2
   loss.
 * *Future rewinding or multi-invocation extensions*: `OracleReduction` intentionally cannot express
-  rewinding. Any future multi-invocation combinator (e.g., for Forking Lemmas) should keep
-  invocation count (`1` = non-restartable-safe vs. `k > 1` = requires restartable/clonable
-  attackers) explicit in the type system and as a Pareto axis on verified leaderboards.
+  rewinding today. Future extensions may allow rewinding or multi-invocation reductions (for
+  example, Forking Lemmas for Schnorr-like signatures), in which case the requirement that the
+  attacker is restartable/clonable (along with its invocation bound `k > 1`) will be stated
+  *explicitly in the security theorem* and tracked as an explicit type-level property and Pareto
+  axis on verified leaderboards.
 * *Quantum-advice vs. superposition queries (QROM)*: single-invocation straight-line reductions
   cover quantum auxiliary inputs under classical oracle access, whereas quantum superposition queries
   (QROM) require quantum oracle semantics beyond classical `Comp`.
