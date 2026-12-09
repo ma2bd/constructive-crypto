@@ -117,6 +117,35 @@ Classical reductions that freely **restart** or **rewind** an adversary (for For
 
 ---
 
+## Composability, Key Exchange, & Comparison with Maurer's CC (CryptHOL), SSProve, and UC
+
+### Key-Exchange Readiness
+
+`ConstructiveCrypto` is already expressive enough for standard game-based key-exchange models — passive DH / KEM (`IND-CPA` / `IND-CCA` in the ROM via `ROM.lean` and `MultiUser.lean`) as well as active **Authenticated Key Exchange (BR93 / CK / eCK)**, where a single stateful `OracleImpl` models the network execution environment (`newSession`, `send`, `revealKey`, `corrupt`, `revealState`, `test` gated by a computable `fresh` predicate) alongside `WinGame` signature assumptions (`EUF-CMA`) and `BadEventCoupling`. (Proving Schnorr-like signatures from DL via the Forking Lemma would require a future explicit rewinding extension; assuming `EUF-CMA` works straight-line today.)
+
+### Relation to Maurer's Constructive Cryptography (CryptHOL), SSProve, and Canetti UC
+
+Modern formal cryptography splits composability into two main approaches:
+
+- **Canetti's Universal Composability (UC):** models interactive Turing machines (ITMs), dynamic PID/SID spawning, asynchronous scheduling, and asymptotic PPT envelopes. While necessary for arbitrary concurrent MPC, threshold protocols, and global setups (GUC), its scheduling and asymptotic boilerplate conflicts with tight, concrete Bernstein–Lange bounds (`ATCost`, memory tightness) and is rarely used for real-world protocol proofs like TLS 1.3, Signal, Noise, or KEMs.
+- **Maurer's Constructive Cryptography (CC / CryptHOL) & SSProve (State-Separating Proofs):** both work with **concrete security** and **algebraic composition** of stateful oracle systems — and map almost 1-to-1 onto `ConstructiveCrypto`'s existing primitives:
+
+| CC (Maurer / CryptHOL) & SSProve Concept | Representation in `ConstructiveCrypto` |
+|---|---|
+| CC **Resource** $\mathbf{R}$ / SSProve **Closed Package** ($\emptyset \to E$) | `OracleImpl O` — encapsulates a private `stateType` (state-separating by construction) |
+| CC **Converter / Simulator** ($\pi, \sigma$) / SSProve **Open Package** ($I \to E$) | `OracleReduction Op O₁ O₂` |
+| CC **Attachment** ($\pi \mathbf{R}$) / SSProve **Sequential Wiring** ($P \circ Q$) | `r.apply evalOp o` (`r ◇ o`) & `OracleReduction.rcompose` |
+| CC **Sequential Composition** / SSProve **Sequential Framing** | `IndProof.reduction` + `IndProof.subst` |
+| CC **Concrete Indistinguishability** ($\pi \mathbf{R} \approx_\varepsilon \sigma \mathbf{S}$) | `ObsClose` + `IndProof` |
+| CC **Parallel Product** ($\mathbf{R}_1 \| \mathbf{R}_2$) / SSProve **Parallel Framing** ($P \| Q$) | Future lightweight extension (~150 LOC binary special case of `MultiUser.lean`: `parOracle : OracleImpl O₁ → OracleImpl O₂ → OracleImpl (O₁ ⊕ O₂)` + 2-step framing hybrid) |
+
+- **What `ConstructiveCrypto` adds over CryptHOL (Isabelle `spmf`) and SSProve (Rocq `SDistr`):**
+  - **Executable, zero-`Classical.choice` reductions *and* simulators:** because a CC simulator $\sigma$ is just an `OracleReduction`, it is audited for zero `Classical.choice`, runnable via `AdversaryComp.exec`, and metered with exact `ATCost` and `PeakStateLe` memory bounds.
+  - **Native `WinGame` & B.7 fixed-hash constructivity**, **Patarin's H-Coefficients (`HCoeff`)**, **B.4 `Printer` lifting**, and **type-enforced opaque-`Op` leaderboards**.
+- **Scope boundary (vs. full Canetti UC):** like CryptHOL and SSProve, `ConstructiveCrypto` drives all oracle interfaces sequentially from a single distinguisher. This fully captures active network adversaries (the distinguisher acts as the network scheduler) for KEMs, AKE, TLS-style handshakes, and Secure Channels, but does not cover Canetti-style dynamic spawning of unbounded concurrent sub-protocols sharing global setups (GUC / general MPC).
+
+---
+
 ## Documentation
 
 - [DESIGN.md](DESIGN.md): Architecture, design rationale, and Bernstein–Lange B.4/B.6/B.7 analysis.
