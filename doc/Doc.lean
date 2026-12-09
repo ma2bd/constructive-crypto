@@ -72,6 +72,45 @@ first five chapters below):
   `by_abstraction`, `by_rand_abstraction`, `game_hopping_until_bad`) and constructivity auditing
   (`#audit_constructive` and `Audit.lean`).
 
+# Straight-Line Reductions and Non-Restartable Attackers
+
+Classical reductions that freely *restart* or *rewind* an adversary (for Forking Lemmas, advantage
+amplification, or bias-sign estimation) fail when attackers are *non-restartable, stateful, or
+one-shot*—most notably post-quantum attackers holding uncloneable quantum auxiliary inputs, as
+analyzed by Bitansky, Brakerski, and Kalai in
+[Constructive Post-Quantum Reductions](https://arxiv.org/abs/2203.02314) (arXiv:2203.02314,
+CRYPTO 2022)—or when reductions implicitly assume *predictable* attacker parameters such as a known
+advantage `ε` or bias polarity.
+
+Every reduction currently expressible in `ConstructiveCrypto` satisfies two strong properties by
+construction:
+
+* *Strictly single-invocation (straight-line / one-shot)*: `OracleReduction.liftAdversary` runs
+  the adversary linearly *exactly once* (no snapshotting, rewinding, or restarting).
+  `ReductionFamily.combine` samples a single branch index `idx ← uniformFin w` up front and runs
+  the adversary *once*, and B.4 `Printer` lifting runs the printer once and the printed attacker
+  once. All proofs in the library therefore hold automatically against non-restartable, stateful,
+  one-shot attackers—and preserve quantum auxiliary states under classical oracle queries with zero
+  cloning or state-repair overhead.
+* *No dependence on knowing `ε` or bias sign*: reductions never inspect or require `ε` to choose
+  repetition counts and never restart an adversary to estimate whether `Pr[A^real = 1] > Pr[A^ideal = 1]`;
+  exact signed-advantage linearity of `ReductionFamily.combine` transfers unsigned distinguishing
+  advantage in a single run.
+
+Three explicit scope boundaries apply:
+
+* *Multi-assumption disjunctions*: when a proof (such as `Encrypt-then-MAC` or `Hash-then-PRF MAC`)
+  compiles to separate single-shot reductions `R₁(A)` and `R₂(A)`, a single physical copy of a
+  non-restartable state cannot execute both simultaneously; choosing one randomly adds a factor-of-2
+  loss.
+* *Future rewinding or multi-invocation extensions*: `OracleReduction` intentionally cannot express
+  rewinding. Any future multi-invocation combinator (e.g., for Forking Lemmas) should keep
+  invocation count (`1` = non-restartable-safe vs. `k > 1` = requires restartable/clonable
+  attackers) explicit in the type system and as a Pareto axis on verified leaderboards.
+* *Quantum-advice vs. superposition queries (QROM)*: single-invocation straight-line reductions
+  cover quantum auxiliary inputs under classical oracle access, whereas quantum superposition queries
+  (QROM) require quantum oracle semantics beyond classical `Comp`.
+
 # Comparison with Hopscotch
 
 `ConstructiveCrypto` preserves the core [Hopscotch](https://github.com/ravst/Hopscotch)

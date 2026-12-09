@@ -83,6 +83,20 @@ Turns constructive proofs into **kernel-verified, type-enforced parametric** com
 
 ---
 
+## Straight-Line Reductions & Non-Restartable / Unpredictable Attackers
+
+Classical reductions that freely **restart** or **rewind** an adversary (for Forking Lemmas, advantage amplification, or bias-sign estimation) break down when attackers are **non-restartable / stateful / one-shot** — in particular, post-quantum attackers holding uncloneable quantum auxiliary inputs $|\psi\rangle$ as analyzed by Bitansky, Brakerski, and Kalai ([arXiv:2203.02314](https://arxiv.org/abs/2203.02314), *Constructive Post-Quantum Reductions*, CRYPTO 2022) — or when reductions implicitly assume **predictable** attacker parameters such as a known advantage $\varepsilon$ or bias polarity.
+
+- **What `ConstructiveCrypto` guarantees by construction:**
+  - **Strictly single-invocation ("straight-line / one-shot"):** `OracleReduction.liftAdversary` executes the adversary linearly **exactly once** (no snapshotting, rewinding, or restarting). `ReductionFamily.combine` samples one hybrid index `idx ← uniformFin w` up front and runs the adversary **once**, and B.4 `Printer` lifting runs the printer once and the printed attacker once. Every reduction currently in the library therefore remains valid against non-restartable, stateful, one-shot attackers — and preserves quantum auxiliary states $|\psi\rangle$ under classical oracle access with zero cloning or state-repair overhead.
+  - **No predictability / knowledge of $\varepsilon$ or sign:** None of our reductions take $\varepsilon$ as a parameter or restart the adversary to estimate bias polarity; exact signed-advantage linearity of `ReductionFamily.combine` transfers unsigned advantage directly in a single shot.
+- **Explicit boundaries to keep in mind:**
+  - **Multi-assumption disjunctions (`Encrypt-then-MAC`, `Hash-then-PRF MAC`):** A proof compiling to two separate single-shot reductions $R_1(A)$ and $R_2(A)$ cannot execute *both* on a single physical copy of a non-restartable state $|\psi\rangle$; a strictly single-copy reduction must pick one branch (e.g., via a coin flip costing a factor of 2).
+  - **Future rewinding / multi-invocation reductions:** `OracleReduction` deliberately cannot express rewinding. If multi-invocation combinators (e.g., Forking Lemmas) are added in the future, invocation count (`1` = straight-line / non-restartable-safe vs. $k > 1$ = requires restartable/clonable attackers) should remain an explicit type-level property and Pareto axis on the Leaderboard.
+  - **Quantum-query (QROM) vs. quantum-advice:** Single-shot straight-line reductions handle quantum auxiliary inputs under classical oracle queries, whereas superposition oracle queries (QROM) would require a quantum query semantics beyond classical `Comp`.
+
+---
+
 ## Comparison with Hopscotch
 
 `ConstructiveCrypto` preserves the core [Hopscotch](https://github.com/ravst/Hopscotch) game-hopping workflow (`OracleImpl`, `OracleReduction`, `goodDoubleAction`, `game_hopping`, `by_abstraction`, `by_rand_abstraction`, and hybrid proofs), while shifting the foundation to constructive, executable reductions:
