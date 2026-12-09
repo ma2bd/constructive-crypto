@@ -510,6 +510,25 @@ theorem bind_const {α : Type u} {β : Type v} (d : Dist α) (d' : Dist β) :
   intro f
   simp only [expect_bind, expect_const]
 
+/-- Fubini's theorem directly on expectations: swapping two independent expectations. -/
+theorem expect_bind_comm {α : Type u} {β : Type v} (d₁ : Dist α) (d₂ : Dist β)
+    (f : α → β → Rat) :
+    d₁.expect (fun a => d₂.expect (fun b => f a b)) =
+    d₂.expect (fun b => d₁.expect (fun a => f a b)) := by
+  have h := congrArg (fun d => d.expect (fun p : α × β => f p.1 p.2))
+    (bind_comm d₁ d₂ (fun a b => Dist.pure (a, b)))
+  simpa only [expect_bind, expect_pure] using h
+
+/-- Linearity of expectation over finite sums (`sumRat`). -/
+theorem expect_sumRat {α : Type u} {β : Type v} (d : Dist α) (xs : List β) (f : β → α → Rat) :
+    d.expect (fun a => sumRat (xs.map fun b => f b a)) =
+    sumRat (xs.map fun b => d.expect (f b)) := by
+  induction xs with
+  | nil => simp
+  | cons x rest ih =>
+    simp only [List.map_cons, sumRat]
+    rw [expect_add, ih]
+
 /-- Support predicate without `DecidableEq α` or `Classical.choice`: `a` is in the
 support of `d` iff every nonnegative observable with expectation `0` vanishes at `a`. -/
 def inSupport {α : Type u} (a : α) (d : Dist α) : Prop :=

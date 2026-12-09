@@ -449,4 +449,330 @@ theorem obsClose_of_statisticalCoupling {I : Type} {O : OracleSpec I}
   unfold Dist.probEvent at hinit
   grind
 
+/-- When a `StatisticalCoupling` has zero per-query error (`C.step_err = 0`), the statistical
+closeness bound `C.init_err` holds for **unbounded** queries (`ENat.top`). -/
+theorem obsClose_top_of_statisticalCoupling {I : Type} {O : OracleSpec I}
+    {o₁ o₂ : OracleImpl O} (C : StatisticalCoupling o₁ o₂) (hstep0 : C.step_err = 0) :
+    ObsClose o₁ o₂ .top C.init_err := by
+  have hcore : ∀ {OpI : Type} {Op : OracleSpec OpI} (evalOp : OpEval Op)
+      (D : AdversaryComp Op O Bool) (s₁ : o₁.stateType) (s₂ : o₂.stateType),
+      C.good s₁ s₂ = true →
+      (Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₁.queries D s₁).map Prod.fst) -
+       Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₂.queries D s₂).map Prod.fst)).abs ≤ 0 := by
+    intro OpI Op evalOp D
+    induction D with
+    | pure b =>
+      intro s₁ s₂ _
+      simp only [OracleReduction.evalAdversaryState, Dist.map_pure, Dist.probBool_pure, Rat.abs]
+      grind
+    | call i cont ihc =>
+      intro s₁ s₂ hgood
+      cases i with
+      | oracle q₁ =>
+        simp only [OracleReduction.evalAdversaryState, Dist.map_bind, Dist.probBool_bind]
+        rw [← C.step_fst q₁ s₁ s₂, ← C.step_snd q₁ s₁ s₂, Dist.expect_map, Dist.expect_map,
+            ← Dist.expect_sub]
+        let diff : (O q₁ × o₁.stateType) × (O q₁ × o₂.stateType) → Rat := fun p =>
+          (Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₁.queries (cont p.1.1) p.1.2).map Prod.fst) -
+           Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₂.queries (cont p.2.1) p.2.2).map Prod.fst)).abs
+        have htri := Dist.abs_expect_le (C.step q₁ s₁ s₂) (fun p =>
+          Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₁.queries (cont p.1.1) p.1.2).map Prod.fst) -
+          Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₂.queries (cont p.2.1) p.2.2).map Prod.fst))
+        have hdiff_nn : ∀ p, 0 ≤ diff p := fun _ => rat_abs_nonneg _
+        have hdiff_le1 : ∀ p, diff p ≤ 1 := fun p => by
+          dsimp [diff]
+          have h1 := Dist.probBool_nonneg ((OracleReduction.evalAdversaryState evalOp o₁.queries (cont p.1.1) p.1.2).map Prod.fst)
+          have h2 := Dist.probBool_le_one ((OracleReduction.evalAdversaryState evalOp o₁.queries (cont p.1.1) p.1.2).map Prod.fst)
+          have h3 := Dist.probBool_nonneg ((OracleReduction.evalAdversaryState evalOp o₂.queries (cont p.2.1) p.2.2).map Prod.fst)
+          have h4 := Dist.probBool_le_one ((OracleReduction.evalAdversaryState evalOp o₂.queries (cont p.2.1) p.2.2).map Prod.fst)
+          rw [rat_abs_le_iff]; grind
+        have hdiff_zero : ∀ p, p.1.1 = p.2.1 → C.good p.1.2 p.2.2 = true → diff p = 0 := by
+          intro p hout hgp
+          dsimp [diff]
+          rw [hout]
+          have hle := ihc p.2.1 p.1.2 p.2.2 hgp
+          have hnn := rat_abs_nonneg (Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₁.queries (cont p.2.1) p.1.2).map Prod.fst) -
+            Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₂.queries (cont p.2.1) p.2.2).map Prod.fst))
+          grind
+        have hbd := C.step_good q₁ s₁ s₂ hgood diff hdiff_nn hdiff_le1 hdiff_zero
+        rw [hstep0] at hbd
+        grind
+      | rand r =>
+        simp only [OracleReduction.evalAdversaryState, Dist.map_bind, Dist.probBool_bind]
+        rw [← Dist.expect_sub]
+        have h1 := Dist.abs_expect_le (RandSpec.toDist r) (fun x =>
+          Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₁.queries (cont x) s₁).map Prod.fst) -
+          Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₂.queries (cont x) s₂).map Prod.fst))
+        have h2 : (RandSpec.toDist r).expect (fun x =>
+            (Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₁.queries (cont x) s₁).map Prod.fst) -
+             Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₂.queries (cont x) s₂).map Prod.fst)).abs) ≤
+            (RandSpec.toDist r).expect (fun _ => (0 : Rat)) :=
+          Dist.expect_mono _ _ _ (fun x => ihc x s₁ s₂ hgood)
+        rw [Dist.expect_const] at h2
+        grind
+      | op p => exact ihc (evalOp p) s₁ s₂ hgood
+  intro OpI Op evalOp D _
+  unfold unsignedAdvantage signedAdvantage
+  simp only [AdversaryComp.run, AdversaryComp.runWithState, ← OracleReduction.evalAdversaryState_eq_simulate,
+    Dist.map_bind, Dist.probBool_bind]
+  rw [← C.init_fst, ← C.init_snd, Dist.expect_map, Dist.expect_map, ← Dist.expect_sub]
+  have htri := Dist.abs_expect_le C.init (fun p =>
+    Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₁.queries D p.1).map Prod.fst) -
+    Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₂.queries D p.2).map Prod.fst))
+  have hpoint : ∀ p : o₁.stateType × o₂.stateType,
+      (Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₁.queries D p.1).map Prod.fst) -
+       Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₂.queries D p.2).map Prod.fst)).abs ≤
+      (if !C.good p.1 p.2 then (1 : Rat) else 0) := by
+    intro p
+    cases hg : C.good p.1 p.2
+    · simp only [Bool.not_false, ↓reduceIte]
+      have h1 := Dist.probBool_nonneg ((OracleReduction.evalAdversaryState evalOp o₁.queries D p.1).map Prod.fst)
+      have h2 := Dist.probBool_le_one ((OracleReduction.evalAdversaryState evalOp o₁.queries D p.1).map Prod.fst)
+      have h3 := Dist.probBool_nonneg ((OracleReduction.evalAdversaryState evalOp o₂.queries D p.2).map Prod.fst)
+      have h4 := Dist.probBool_le_one ((OracleReduction.evalAdversaryState evalOp o₂.queries D p.2).map Prod.fst)
+      rw [rat_abs_le_iff]; grind
+    · simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+      exact hcore evalOp D p.1 p.2 hg
+  have hexp := Dist.expect_mono C.init _ _ hpoint
+  have hinit := C.init_good
+  unfold Dist.probEvent at hinit
+  grind
+
+/-! ### Step-Indexed Statistical Coupling (Tight Birthday Bounds) -/
+
+/-- Sum `e k + e (k + 1) + ... + e (k + m - 1)` of step-indexed per-query errors. -/
+def sumStepErrFrom (e : Nat → Rat) (k : Nat) : Nat → Rat
+  | 0     => 0
+  | m + 1 => e k + sumStepErrFrom e (k + 1) m
+
+/-- Total step-indexed error `e 0 + e 1 + ... + e (q - 1)` across `q` queries. -/
+def sumStepErr (e : Nat → Rat) (q : Nat) : Rat :=
+  sumStepErrFrom e 0 q
+
+theorem sumStepErrFrom_nonneg (e : Nat → Rat) (he : ∀ k, 0 ≤ e k) (k m : Nat) :
+    0 ≤ sumStepErrFrom e k m := by
+  induction m generalizing k with
+  | zero => exact Rat.le_refl
+  | succ m ih =>
+    dsimp only [sumStepErrFrom]
+    have h1 := he k
+    have h2 := ih (k + 1)
+    grind
+
+theorem sumStepErrFrom_succ_right (e : Nat → Rat) (k m : Nat) :
+    sumStepErrFrom e k (m + 1) = sumStepErrFrom e k m + e (k + m) := by
+  induction m generalizing k with
+  | zero => simp only [sumStepErrFrom, Nat.add_zero]; grind
+  | succ m ih =>
+    change e k + sumStepErrFrom e (k + 1) (m + 1) = e k + sumStepErrFrom e (k + 1) m + e (k + (m + 1))
+    rw [ih (k + 1)]
+    have h : k + 1 + m = k + (m + 1) := by omega
+    rw [h]
+    grind
+
+/-- Exact birthday sum identity: `∑_{k=0}^{q-1} (k * c) = (q * (q - 1) / 2) * c`. -/
+theorem sumStepErr_linear (c : Rat) (q : Nat) :
+    sumStepErr (fun k => (k : Rat) * c) q = (((q * (q - 1)) / 2 : Nat) : Rat) * c := by
+  unfold sumStepErr
+  induction q with
+  | zero => simp [sumStepErrFrom]
+  | succ m ih =>
+    rw [sumStepErrFrom_succ_right, ih]
+    simp only [Nat.zero_add, Nat.add_sub_cancel]
+    have hnat : (m + 1) * m / 2 = m * (m - 1) / 2 + m := by
+      cases m with
+      | zero => simp
+      | succ k =>
+        simp only [Nat.add_sub_cancel]
+        have hmul : (k + 2) * (k + 1) = (k + 1) * k + (k + 1) * 2 := by grind
+        rw [hmul, Nat.add_mul_div_right _ _ (by decide)]
+    rw [hnat]
+    have hcast : (((m * (m - 1) / 2 + m : Nat) : Rat)) = ((m * (m - 1) / 2 : Nat) : Rat) + (m : Rat) := by grind
+    rw [hcast]
+    grind
+
+/-- A step-indexed statistical coupling between `o₁` and `o₂` where both the invariant `good k`
+and the per-query error `step_err k` depend on the elapsed query count `k = 0, 1, ..., q - 1`.
+Yields tight birthday bounds `init_err + ∑_{k=0}^{q-1} step_err k` (e.g., `q(q-1)/(2·2^n)`). -/
+structure IndexedStatisticalCoupling {I : Type} {O : OracleSpec I}
+    (o₁ o₂ : OracleImpl O) where
+  /-- Step-indexed invariant relating coupled states after `k` queries. -/
+  good   : Nat → o₁.stateType → o₂.stateType → Bool
+  /-- Joint initial distribution over `(o₁.stateType × o₂.stateType)`. -/
+  init   : Dist (o₁.stateType × o₂.stateType)
+  /-- First marginal of `init` equals `o₁.initialState`. -/
+  init_fst : init.map Prod.fst = o₁.initialState
+  /-- Second marginal of `init` equals `o₂.initialState`. -/
+  init_snd : init.map Prod.snd = o₂.initialState
+  /-- Upper bound on the probability that `good 0` fails at initialization. -/
+  init_err : Rat
+  /-- Proof that `good 0` fails at initialization with probability at most `init_err`. -/
+  init_good : Dist.probEvent init (fun p => !good 0 p.1 p.2) ≤ init_err
+  /-- Joint per-query transition coupling `o₁.queries q s₁` and `o₂.queries q s₂`. -/
+  step   : (q : I) → o₁.stateType → o₂.stateType →
+           Dist ((O q × o₁.stateType) × (O q × o₂.stateType))
+  /-- First marginal of `step` equals `o₁.queries q s₁`. -/
+  step_fst : ∀ q s₁ s₂, (step q s₁ s₂).map Prod.fst = o₁.queries q s₁
+  /-- Second marginal of `step` equals `o₂.queries q s₂`. -/
+  step_snd : ∀ q s₁ s₂, (step q s₁ s₂).map Prod.snd = o₂.queries q s₂
+  /-- Per-query statistical divergence upper bound on query index `k` (`0`-based). -/
+  step_err : Nat → Rat
+  /-- Non-negativity of `step_err k` for all `k`. -/
+  step_err_nonneg : ∀ k, 0 ≤ step_err k
+  /-- From any `good k` state pair, any `[0, 1]`-valued test vanishing when outputs agree and
+  `good (k + 1)` holds has expectation at most `step_err k`. -/
+  step_good : ∀ k q s₁ s₂, good k s₁ s₂ = true →
+    ∀ (f : (O q × o₁.stateType) × (O q × o₂.stateType) → Rat),
+      (∀ p, 0 ≤ f p) →
+      (∀ p, f p ≤ 1) →
+      (∀ p, p.1.1 = p.2.1 → good (k + 1) p.1.2 p.2.2 = true → f p = 0) →
+      (step q s₁ s₂).expect f ≤ step_err k
+
+/-- Core induction for `IndexedStatisticalCoupling`: starting from elapsed query count `k`
+with `good k s₁ s₂ = true`, any `m`-query distinguisher has advantage at most `sumStepErrFrom step_err k m`. -/
+theorem indexedStatisticalCoupling_core {I OpI : Type} {O : OracleSpec I} {Op : OracleSpec OpI}
+    (evalOp : OpEval Op) {o₁ o₂ : OracleImpl O} (C : IndexedStatisticalCoupling o₁ o₂)
+    (k m : Nat) (D : AdversaryComp Op O Bool) (hD : AdversaryQueryLe (.ofNat m) D)
+    (s₁ : o₁.stateType) (s₂ : o₂.stateType) (hgood : C.good k s₁ s₂ = true) :
+    (Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₁.queries D s₁).map Prod.fst) -
+     Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₂.queries D s₂).map Prod.fst)).abs ≤
+    sumStepErrFrom C.step_err k m := by
+  induction m generalizing k D s₁ s₂ with
+  | zero =>
+    induction D with
+    | pure b =>
+      simp only [OracleReduction.evalAdversaryState, Dist.map_pure, Dist.probBool_pure, Rat.abs,
+        sumStepErrFrom]
+      grind
+    | call i cont ihc =>
+      cases i with
+      | oracle q₁ => exact False.elim (Comp.QueryLe.no_call_zero rfl hD)
+      | rand r =>
+        simp only [OracleReduction.evalAdversaryState, Dist.map_bind, Dist.probBool_bind]
+        rw [← Dist.expect_sub]
+        have h1 := Dist.abs_expect_le (RandSpec.toDist r) (fun x =>
+            Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₁.queries (cont x) s₁).map Prod.fst) -
+            Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₂.queries (cont x) s₂).map Prod.fst))
+        have h2 : (RandSpec.toDist r).expect (fun x =>
+            (Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₁.queries (cont x) s₁).map Prod.fst) -
+             Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₂.queries (cont x) s₂).map Prod.fst)).abs) ≤
+            (RandSpec.toDist r).expect (fun _ => sumStepErrFrom C.step_err k 0) :=
+          Dist.expect_mono _ _ _ (fun x => ihc x (Comp.QueryLe.inv_call_false rfl hD x))
+        rw [Dist.expect_const] at h2
+        grind
+      | op p => exact ihc (evalOp p) (Comp.QueryLe.inv_call_false rfl hD (evalOp p))
+  | succ m ihm =>
+    induction D with
+    | pure b =>
+      simp only [OracleReduction.evalAdversaryState, Dist.map_pure, Dist.probBool_pure, Rat.abs]
+      have hnn := sumStepErrFrom_nonneg C.step_err C.step_err_nonneg k (m + 1)
+      grind
+    | call i cont ihc =>
+      cases i with
+      | oracle q₁ =>
+        have hsub := Comp.QueryLe.inv_call_true rfl hD
+        simp only [OracleReduction.evalAdversaryState, Dist.map_bind, Dist.probBool_bind]
+        rw [← C.step_fst q₁ s₁ s₂, ← C.step_snd q₁ s₁ s₂, Dist.expect_map, Dist.expect_map,
+            ← Dist.expect_sub]
+        let diff : (O q₁ × o₁.stateType) × (O q₁ × o₂.stateType) → Rat := fun p =>
+          (Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₁.queries (cont p.1.1) p.1.2).map Prod.fst) -
+           Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₂.queries (cont p.2.1) p.2.2).map Prod.fst)).abs
+        have htri : (Dist.expect (C.step q₁ s₁ s₂) fun p =>
+              Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₁.queries (cont p.1.1) p.1.2).map Prod.fst) -
+              Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₂.queries (cont p.2.1) p.2.2).map Prod.fst)).abs ≤
+            (C.step q₁ s₁ s₂).expect diff := Dist.abs_expect_le _ _
+        let tail : Rat := sumStepErrFrom C.step_err (k + 1) m
+        let excess : (O q₁ × o₁.stateType) × (O q₁ × o₂.stateType) → Rat := fun p =>
+          if diff p ≤ tail then 0 else diff p
+        have hex_nn : ∀ p, 0 ≤ excess p := fun p => by
+          dsimp [excess]; split
+          · grind
+          · exact rat_abs_nonneg _
+        have hex_le1 : ∀ p, excess p ≤ 1 := fun p => by
+          dsimp [excess]; split
+          · grind
+          · dsimp [diff]
+            have h1 := Dist.probBool_nonneg ((OracleReduction.evalAdversaryState evalOp o₁.queries (cont p.1.1) p.1.2).map Prod.fst)
+            have h2 := Dist.probBool_le_one ((OracleReduction.evalAdversaryState evalOp o₁.queries (cont p.1.1) p.1.2).map Prod.fst)
+            have h3 := Dist.probBool_nonneg ((OracleReduction.evalAdversaryState evalOp o₂.queries (cont p.2.1) p.2.2).map Prod.fst)
+            have h4 := Dist.probBool_le_one ((OracleReduction.evalAdversaryState evalOp o₂.queries (cont p.2.1) p.2.2).map Prod.fst)
+            rw [rat_abs_le_iff]; grind
+        have hex_zero : ∀ p, p.1.1 = p.2.1 → C.good (k + 1) p.1.2 p.2.2 = true → excess p = 0 := by
+          intro p hout hgp
+          dsimp [excess]
+          have hbound : diff p ≤ tail := by
+            dsimp [diff, tail]
+            rw [hout]
+            exact ihm (k + 1) (cont p.2.1) (hsub p.2.1) p.1.2 p.2.2 hgp
+          simp only [hbound, ↓reduceIte]
+        have hdiff_le : ∀ p, diff p ≤ excess p + tail := by
+          intro p
+          dsimp [excess]
+          split
+          · next hle => grind
+          · next hnle =>
+            have hnn := sumStepErrFrom_nonneg C.step_err C.step_err_nonneg (k + 1) m
+            grind
+        have hExpLe : (C.step q₁ s₁ s₂).expect diff ≤ (C.step q₁ s₁ s₂).expect excess + tail := by
+          have h1 := Dist.expect_mono (C.step q₁ s₁ s₂) diff (fun p => excess p + tail) hdiff_le
+          rw [Dist.expect_add, Dist.expect_const] at h1
+          exact h1
+        have hExBound : (C.step q₁ s₁ s₂).expect excess ≤ C.step_err k :=
+          C.step_good k q₁ s₁ s₂ hgood excess hex_nn hex_le1 hex_zero
+        dsimp only [sumStepErrFrom, tail] at hExpLe ⊢
+        grind
+      | rand r =>
+        simp only [OracleReduction.evalAdversaryState, Dist.map_bind, Dist.probBool_bind]
+        rw [← Dist.expect_sub]
+        have h1 := Dist.abs_expect_le (RandSpec.toDist r) (fun x =>
+            Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₁.queries (cont x) s₁).map Prod.fst) -
+            Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₂.queries (cont x) s₂).map Prod.fst))
+        have h2 : (RandSpec.toDist r).expect (fun x =>
+            (Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₁.queries (cont x) s₁).map Prod.fst) -
+             Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₂.queries (cont x) s₂).map Prod.fst)).abs) ≤
+            (RandSpec.toDist r).expect (fun _ => sumStepErrFrom C.step_err k (m + 1)) :=
+          Dist.expect_mono _ _ _ (fun x => ihc x (Comp.QueryLe.inv_call_false rfl hD x))
+        rw [Dist.expect_const] at h2
+        grind
+      | op p => exact ihc (evalOp p) (Comp.QueryLe.inv_call_false rfl hD (evalOp p))
+
+/-- An `IndexedStatisticalCoupling` proves `ObsClose o₁ o₂ (.ofNat q) (C.init_err + sumStepErr C.step_err q)`. -/
+theorem obsClose_of_indexedStatisticalCoupling {I : Type} {O : OracleSpec I}
+    {o₁ o₂ : OracleImpl O} (C : IndexedStatisticalCoupling o₁ o₂) (q : Nat) :
+    ObsClose o₁ o₂ (.ofNat q) (C.init_err + sumStepErr C.step_err q) := by
+  intro OpI Op evalOp D hD
+  unfold unsignedAdvantage signedAdvantage
+  simp only [AdversaryComp.run, AdversaryComp.runWithState, ← OracleReduction.evalAdversaryState_eq_simulate,
+    Dist.map_bind, Dist.probBool_bind]
+  rw [← C.init_fst, ← C.init_snd, Dist.expect_map, Dist.expect_map, ← Dist.expect_sub]
+  have htri := Dist.abs_expect_le C.init (fun p =>
+    Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₁.queries D p.1).map Prod.fst) -
+    Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₂.queries D p.2).map Prod.fst))
+  have hpoint : ∀ p : o₁.stateType × o₂.stateType,
+      (Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₁.queries D p.1).map Prod.fst) -
+       Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₂.queries D p.2).map Prod.fst)).abs ≤
+      (if !C.good 0 p.1 p.2 then (1 : Rat) else 0) + sumStepErr C.step_err q := by
+    intro p
+    cases hg : C.good 0 p.1 p.2
+    · simp only [Bool.not_false, ↓reduceIte]
+      have h1 := Dist.probBool_nonneg ((OracleReduction.evalAdversaryState evalOp o₁.queries D p.1).map Prod.fst)
+      have h2 := Dist.probBool_le_one ((OracleReduction.evalAdversaryState evalOp o₁.queries D p.1).map Prod.fst)
+      have h3 := Dist.probBool_nonneg ((OracleReduction.evalAdversaryState evalOp o₂.queries D p.2).map Prod.fst)
+      have h4 := Dist.probBool_le_one ((OracleReduction.evalAdversaryState evalOp o₂.queries D p.2).map Prod.fst)
+      have hnn := sumStepErrFrom_nonneg C.step_err C.step_err_nonneg 0 q
+      have habs : (Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₁.queries D p.1).map Prod.fst) -
+          Dist.probBool ((OracleReduction.evalAdversaryState evalOp o₂.queries D p.2).map Prod.fst)).abs ≤ 1 := by
+        rw [rat_abs_le_iff]; grind
+      unfold sumStepErr
+      grind
+    · simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+      have hcore := indexedStatisticalCoupling_core evalOp C 0 q D hD p.1 p.2 hg
+      unfold sumStepErr
+      grind
+  have hexp := Dist.expect_mono C.init _ _ hpoint
+  rw [Dist.expect_add, Dist.expect_const] at hexp
+  have hinit := C.init_good
+  unfold Dist.probEvent at hinit
+  grind
+
 end ConstructiveCrypto

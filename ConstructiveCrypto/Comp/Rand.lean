@@ -77,9 +77,9 @@ theorem uniformDist_map_bijective {α : Type} [s : ComputableSample α]
 
 instance : ComputableSample Bool where
   card := 2
-  card_pos := by omega
+  card_pos := Nat.zero_lt_succ 1
   decode i := i.val == 1
-  encode b := if b then ⟨1, by omega⟩ else ⟨0, by omega⟩
+  encode b := if b then ⟨1, Nat.lt_succ_self 1⟩ else ⟨0, Nat.zero_lt_succ 1⟩
   left_inv i := by
     rcases i with ⟨v, hv⟩
     match v with
@@ -119,7 +119,7 @@ instance (α β : Type) [sa : ComputableSample α] [sb : ComputableSample β] :
       have hj : j.val < sb.card := j.isLt
       have hmul : (i.val + 1) * sb.card ≤ sa.card * sb.card := Nat.mul_le_mul_right sb.card hi
       rw [Nat.add_mul, Nat.one_mul] at hmul
-      omega⟩
+      exact Nat.lt_of_lt_of_le (Nat.add_lt_add_left hj (i.val * sb.card)) hmul⟩
   left_inv k := by
     apply Fin.ext
     dsimp
