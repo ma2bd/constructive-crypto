@@ -36,21 +36,40 @@ pulled live from the source via `{docstring}`.
 # Architectural Principle
 
 To reconcile *executable constructivity* (Bernstein–Lange B.4/B.7) with *ergonomic game-hopping*
-(Hopscotch), `ConstructiveCrypto` enforces a clean separation between two layers:
+(Hopscotch), `ConstructiveCrypto` enforces a clean *two-tier constructivity boundary*:
 
-: Executable Reduction Layer (`Comp`, `AdvComp`, `RedComp`, `OracleReduction`, `WinReduction`, `RedFamily`, and every compiled `*_red`)
+: Executable Reduction Tier (`Comp`, `AdvComp`, `RedComp`, `OracleReduction`, `WinReduction`, `RedFamily`, and every compiled `*_red`)
 
   Purely syntactic, computable, finitely branching programs with explicit finite randomness
   (`RandOp.uniformFin`) and explicit typed primitive operations (`Op`). Every reduction program can
   be executed directly via `AdvComp.exec` + `StdGen`, and depends on *zero `Classical.choice`*.
 
-: Semantic & Proof-Tree Layer (`Dist`, `ObsClose`, `UntilBad`, `IndProof`, `WinProof`, `Soundness`, `Cost`, `Tactics`)
+: Semantic and Proof Tier (`Dist`, `ObsClose`, `UntilBad`, `IndProof`, `WinProof`, `Soundness`, `Cost`, `Tactics`)
 
   Assigns exact rational finite distributions (`Dist α` over Lean 4 core `Rat`) to programs and
   oracles, proves quantitative game-hopping inequalities (`computationalSoundness_ind`,
   `constructive_disjunction_ind`, `computationalSoundness_win`), lifts single-adversary proofs to
   randomized adversary printers (`b4_lift_ind_expected_unsigned`, `b4_lift_ind_overall`), and
   tracks pluggable resource bounds (`Nat` queries, `RAMCost`, `ATCost`).
+
+Across this boundary, the library is organized into five stacked module layers (documented in the
+first five chapters below):
+
+* *Layer 1 (`ConstructiveCrypto/Comp/`)*: Computable oracle computations, explicit finite
+  randomness, stateful oracle reductions, choice-free hybrid reduction families, and the `Dist`
+  type. (All syntactic reduction definitions here live in the zero-`Classical.choice` Executable
+  Reduction Tier.)
+* *Layer 2 (`ConstructiveCrypto/Semantics/`)*: Indistinguishability and winning games, exact
+  rational advantages, quantitative observational closeness (`ObsClose`), state abstractions,
+  statistical couplings, and Identical-Until-Bad.
+* *Layer 3 (`ConstructiveCrypto/Calculus/`)*: Proof-carrying game-hopping trees (`IndProof`,
+  `WinProof`), modular substitution (`IndProof.subst`), reduction compilers (`compileInd`,
+  `compileWin`), computational soundness, and constructive disjunction.
+* *Layer 4 (`ConstructiveCrypto/Cost/`)*: Pluggable `ResourceAlgebra` cost models (Appendix B.6:
+  query count, `RAMCost`, `ATCost`) and randomized `Printer` lifting (Appendix B.4).
+* *Layer 5 (`ConstructiveCrypto/Tactic/`)*: Game-hopping proof tactics (`game_hopping`,
+  `by_abstraction`, `by_rand_abstraction`, `game_hopping_until_bad`) and constructivity auditing
+  (`#audit_constructive` and `Audit.lean`).
 
 # What the Build Enforces
 
