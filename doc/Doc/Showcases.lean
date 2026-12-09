@@ -83,12 +83,71 @@ Applies our generic B.4 printer-lifting theorems directly to real compiled proof
 
 {docstring b4_etm_overall_lifting}
 
+# Three-Round Luby-Rackoff Feistel Cipher
+
+Source: [`ConstructiveCrypto/Examples/Defs/PRP.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Defs/PRP.lean) and [`ConstructiveCrypto/Examples/Showcases/LubyRackoffFeistel.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Showcases/LubyRackoffFeistel.lean).
+
+Standard-model proof that a 3-round Luby–Rackoff Feistel network `feistel3 F` built from any
+pseudorandom function `F : PRF Key (BitVec n) (BitVec n)` is a secure pseudorandom permutation
+(`SecurePRP (feistel3 F)`), using zero Random Oracle assumptions:
+
+* *Tight PRP/PRF Switching Lemma (`prf_prp_switching`)*: proved via `IndexedStatisticalCoupling`
+  with step error `k / |α|`, yielding the exact birthday bound `(q(q-1)/2) / |α|` (plus a looser
+  `prf_prp_switching_coarse` bound `q² / |α|` for leaderboard comparison).
+* *Zero-`Classical.choice` Weight-3 PRF Reduction (`feistel3_prf_red`)*: replaces the three Feistel
+  rounds one by one with independent lazy random functions (`feistel3_red1`, `feistel3_red2`,
+  `feistel3_red3`).
+* *Bellare–Rogaway Deferred-`RF₁` Coupling*: couples `(RF₁, RF₂, RF₃)` against an ideal `2n`-bit
+  random function via `BadEventCoupling` (`feistel3_prp_tight_security` with statistical loss
+  `q(q-1)/2^n + (q(q-1)/2)/2^(2n)`), strictly dominating the coarse bound
+  `feistel3_prp_coarse_security` (`feistel3_tight_strictly_dominates_coarse`).
+
+{docstring idealPRPOracle}
+
+{docstring SecurePRP}
+
+{docstring prf_prp_switching}
+
+{docstring feistel3}
+
+{docstring feistel3_prf_red}
+
+{docstring feistel3_prp_tight_security}
+
+{docstring feistel3_prp_coarse_security}
+
+{docstring feistel3_tight_strictly_dominates_coarse}
+
+# Tight Weight-Two ElGamal Random-Self-Reducibility
+
+Source: [`ConstructiveCrypto/Examples/Showcases/ElGamalTightIndCpaPub.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Showcases/ElGamalTightIndCpaPub.lean).
+
+Constructive proof of Bellare–Boldyreva–Micali random-self-reducibility for multi-message ElGamal
+`IND-CPA-Pub` over any `PrimeOrderCyclicGroup G` (valid for unbounded `.top` queries!):
+
+* *Constant Weight `2` (`ddh_elGamal_tight_indCpaPub_red`)*: embeds a single DDH challenge
+  `(g^a, g^b, g^z)` into every encryption query by re-randomizing with fresh scalars `u, v ← Fin |G|`
+  (`((g^b)^u · g^v, m · (g^z)^u · (g^a)^v)`), paying `4 pow + 3 mul` per query instead of a linear
+  `2q` hybrid loss.
+* *Unbounded-Query Statistical Core*: uses `obsClose_top_of_statisticalCoupling` to prove that
+  whenever `c ≠ a * s (mod |G|)` (probability `1 - 1/|G|`), every re-randomized ciphertext is
+  exact uniform in `G × G` regardless of the message `m`, giving `statLoss = 1 / |G|`.
+
+{docstring ddhTightRerandRed}
+
+{docstring ddh_elGamal_tight_indCpaPub_red}
+
+{docstring ddh_elGamal_tight_indCpaPub_proof}
+
+{docstring ddh_elGamal_tight_indCpaPub_security}
+
 # Executable Smoke Tests
 
 Source: [`Main.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/Main.lean).
 
-Running `lake exe constructive_crypto_test` executes four end-to-end runtime verification suites
-using `AdversaryComp.exec` + `StdGen` and cross-checks exact rational distributions (`Dist.probBool`):
+Running `lake exe constructive_crypto_test` executes seven end-to-end runtime verification suites
+using `AdversaryComp.exec` + `StdGen`, cross-checking exact rational distributions (`Dist.probBool`)
+and printing live verified leaderboards:
 
 * *ElGamal OTUC-Pub → DDH* over `AddCyclicGroup 6` (order 7): verifies 200/200 real DDH hits vs
   random DDH (~200/7) and exact rational advantage `6/7 = 6/7`.
@@ -99,3 +158,9 @@ using `AdversaryComp.exec` + `StdGen` and cross-checks exact rational distributi
   collision pair `(5, 13)` with `H(5) = H(13) = 5` at runtime.
 * *Composed ElGamal IND-CPA-Pub → DDH*: executes the `IndProof.subst`-composed 4-branch DDH
   distinguisher and verifies `advPub = 1 = 4 * advDDH`.
+* *3-Round Luby–Rackoff Feistel PRP → PRF*: checks bijectivity of `feistel3`, executes the weight-3
+  PRF reduction against a linear toy PRF on `BitVec 2`, and checks `advPRP = 11/15 ≤ 3 * advPRF + 9/16`.
+* *Tight Weight-2 ElGamal IND-CPA-Pub → DDH*: executes `ddh_elGamal_tight_indCpaPub_red` over
+  `AddCyclicGroup 6` and confirms exact tightness `advPub = 1 = 2 * (3/7) + 1/7`.
+* *Live Verified Leaderboards*: prints the ranked Feistel (`n=16, q=32`) and ElGamal (`|G|=11`,
+  both `q=2` and `q=64` regimes) leaderboards and asserts Pareto dominance / frontier invariants.

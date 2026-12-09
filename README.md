@@ -31,7 +31,7 @@ lake env lean Audit.lean
 | Layer | Directory | Purpose |
 |---|---|---|
 | **Computation Layer** | `ConstructiveCrypto/Comp/` | `ENat`, exact finite rational `Dist`, free oracle monad `Comp`, `RandOp` / `ComputableSample`, `OracleImpl`, `AdversaryComp` (+ runnable `AdversaryComp.exec`), `OracleReduction`, `OrientedReduction`, `WinReduction`, `ReductionFamily` / `WinReductionFamily` (`combine` with zero `Classical.choice`) |
-| **Semantics Layer** | `ConstructiveCrypto/Semantics/` | `IndGame`, `WinGame`, `signedAdvantage` / `unsignedAdvantage` / `winProbability`, quantitative `ObsClose δ`, deterministic / probabilistic / bounded state abstractions (`CorrectAbstraction`, `CorrectAbstractionBind`, `CorrectAbstractionBounded`), `StatisticalCoupling`, `UntilBadSpec` / `BadEventCoupling` (Fundamental Lemma) |
+| **Semantics Layer** | `ConstructiveCrypto/Semantics/` | `IndGame`, `WinGame`, `signedAdvantage` / `unsignedAdvantage` / `winProbability`, quantitative `ObsClose δ`, deterministic / probabilistic / bounded state abstractions (`CorrectAbstraction`, `CorrectAbstractionBind`, `CorrectAbstractionBounded`), `StatisticalCoupling` (bounded & unbounded `.top`), `IndexedStatisticalCoupling` (tight birthday bounds), `UntilBadSpec` / `BadEventCoupling` (Fundamental Lemma) |
 | **Calculus Layer** | `ConstructiveCrypto/Calculus/` | `IndAssumptions`, `WinAssumptions`, `IndProof` (with `IndProof.subst` modular composition and `IndProof.longSequence`), `WinProof`, `compileInd`, `compileWin`, `computationalSoundness_ind`, `constructive_disjunction_ind`, `computationalSoundness_win` |
 | **Cost Layer** | `ConstructiveCrypto/Cost/` | Pluggable `ResourceAlgebra` (`Nat`, `RAMCost`, `ATCost` with `ATCost.product_mono`), `CostModel`, `oracleReduction_costBound`, `reductionFamily_combine_costBound`, B.4 `Printer` lifting (`b4_lift_ind_expected_unsigned`, `b4_lift_ind_overall`) |
 | **Tactics Layer** | `ConstructiveCrypto/Tactic/` & `Audit.lean` | `obs_eq`, `obs_eq_bounded`, `by_abstraction`, `by_rand_abstraction`, `game_hopping`, `game_hopping_reduce_assumption`, `game_hopping_until_bad`, `#audit_constructive`, and whole-library `Audit.lean` |
@@ -56,11 +56,22 @@ All 9 Hopscotch proofs are mechanized with standalone 0-`Classical.choice` reduc
 
 ---
 
-## Bernstein–Lange B.4 / B.6 / B.7 Showcases (`ConstructiveCrypto/Examples/Showcases/`)
+## Bernstein–Lange Showcases & Verified Proof Leaderboards
+
+### Showcases (`ConstructiveCrypto/Examples/Showcases/`)
 
 - **Appendix B.7 (`HashThenPrfMac.lean`)**: Constructive EUF-CMA security of $E_k \circ H$ for a **single fixed unkeyed hash function** $H$, compiling any forger into explicit 0-`Classical.choice` PRF distinguisher `hashMac_prf_red` (`[propext]`) and concrete collision finder `hashMac_cr_red` (`[]`), with exact bound $\mathrm{adv}_{\mathrm{EUF\text{-}CMA}} \le \mathrm{adv}_{\mathrm{PRF}} + \Pr[\mathrm{CR}_H] + 1/|\mathrm{Tag}|$ and native 3-step `WinProof` packaging (`hashThenPrfMac_winProof`).
 - **Appendix B.6 (`StatisticalAndCostShowcase.lean`)**: Quantitative statistical closeness (`zeroAvoidance_obsClose`, bound $q / 2^n$ via `StatisticalCoupling`) plus mechanized cost bounds for actual compiled reductions under both Bernstein–Lange's `ATCost` (`ddhToElGamalRed_atCostBound`) and `RAMCost` (`lengthTriplingPRG_ramCostBound`).
 - **Appendix B.4 (`B4PrinterShowcase.lean`)**: Generic lifting of compiled ElGamal (`b4_elGamal_printer_lifting`) and Encrypt-then-MAC (`b4_etm_overall_lifting`) proofs to randomized adversary `Printer`s.
+- **3-Round Luby–Rackoff Feistel (`LubyRackoffFeistel.lean` + `Defs/PRP.lean`)**: Standard-model `PRF → PRP` proof via the tight PRP/PRF Switching Lemma (`prf_prp_switching`, $\frac{q(q-1)}{2|\alpha|}$ via `IndexedStatisticalCoupling`) and Bellare–Rogaway deferred-`RF₁` `BadEventCoupling`, compiling to a weight-3 zero-`Classical.choice` PRF distinguisher (`feistel3_prf_red`) with both tight (`feistel3_prp_tight_security`) and coarse (`feistel3_prp_coarse_security`) bounds and strict dominance (`feistel3_tight_strictly_dominates_coarse`).
+- **Tight Weight-2 ElGamal Random-Self-Reducibility (`ElGamalTightIndCpaPub.lean`)**: Bellare–Boldyreva–Micali constant-weight-2 reduction (`ddh_elGamal_tight_indCpaPub_red`) from multi-message ElGamal `IND-CPA-Pub` to `DDH` over any `PrimeOrderCyclicGroup G`, valid for unbounded `.top` queries with statistical loss $1/|G|$ via `obsClose_top_of_statisticalCoupling`.
+
+### Verified Constructive Proof Leaderboards (`ConstructiveCrypto/Leaderboard.lean`)
+
+Turns constructive proofs into kernel-verified competitive benchmarks (`SingleIndChallenge`, `SingleIndSubmission`, `SubmissionMetrics`, strict Pareto dominance `dominates`, `paretoFrontier`, and Bernstein–Lange Cost/Advantage scoring `blCostRatio`):
+
+- **Feistel 3-Round PRP Leaderboard**: `feistelTightSubmission` strictly dominates `feistelCoarseSubmission` for every $q \ge 1$ (`feistelLeaderboard_tight_dominates_coarse`).
+- **ElGamal Multi-Message `IND-CPA-Pub` Leaderboard**: Uses an honest opaque `GroupOpSpec G` billing every `mul` and `pow` under `groupATCostModel G`. `elGamalHybridSubmission` (weight $2q$, $\delta = 0$, `stepCost = ⟨73, 135⟩`) and `elGamalTightSubmission` (weight $2$, $\delta = 1/|G|$, `stepCost = ⟨145, 267⟩`) form a **machine-checked Pareto frontier** for every $q \ge 2$ (`elGamalLeaderboard_pareto_frontier`), where Hybrid wins the Bernstein–Lange score at small $q$ and Tight wins at large $q$. Run `lake exe constructive_crypto_test` to print live ranked tables.
 
 ---
 

@@ -159,6 +159,115 @@ private def testComposedElGamalIndCpaPub : IO Unit := do
   assertCheck s!"Composed ElGamal IND-CPA-Pub→DDH (real={realHits}/400, rand={randHits}/400, advPub={advPub}, 4*advDDH={4 * advDDH})"
     (advPub == 1 && advPub ≤ 4 * advDDH)
 
+/-! ## Test 5: 3-Round Luby–Rackoff Feistel (`feistel3_prf_red`) -/
+
+/-- Linear (broken) toy PRF on `BitVec 2`: `F_k(x) = x ^^^ k`. -/
+private def toyBrokenPRF : PRF (BitVec 2) (BitVec 2) (BitVec 2) where
+  eval k x := x ^^^ k
+
+/-- 2-query PRP distinguisher exploiting linearity of `feistel3 toyBrokenPRF`:
+for `F_k(x) = x ^^^ k`, the left ciphertext half satisfies `s₂ = L ^^^ k₁ ^^^ k₂`,
+so `(s₂ ^^^ L)` is invariant across queries! -/
+private def toyFeistelAdv :
+    AdversaryComp EmptySpec (PRFSpec (BitVec 2 × BitVec 2) (BitVec 2 × BitVec 2)) Bool :=
+  (AdversaryComp.query (0#2, 0#2)).bind fun c₁ =>
+  (AdversaryComp.query (1#2, 0#2)).bind fun c₂ =>
+    Comp.pure (decide ((c₁.1 ^^^ 0#2) = (c₂.1 ^^^ 1#2)))
+
+private def execPRFTrials (n : Nat) (real : Bool)
+    (D : AdversaryComp EmptySpec (PRFSpec (BitVec 2) (BitVec 2)) Bool) (seed : Nat) : Nat :=
+  let rec loop (k : Nat) (hits : Nat) (g : StdGen) : Nat :=
+    match k with
+    | 0 => hits
+    | k' + 1 =>
+      let (keyIdx, g) := RandSpec.toStdGen (.uniformFin 4 (by decide)) g
+      let key : BitVec 2 := BitVec.ofFin keyIdx
+      let handler : Comp.QueryImpl (PRFSpec (BitVec 2) (BitVec 2))
+          (StateT (RFTable (BitVec 2) (BitVec 2)) (StateM StdGen)) := fun x => do
+        if real then
+          pure (toyBrokenPRF.eval key x)
+        else
+          let tbl ← get
+          match RFTable.lookup tbl x with
+          | some y => pure y
+          | none =>
+            let idx ← StateT.lift (RandSpec.toStdGen (.uniformFin 4 (by decide)))
+            let y : BitVec 2 := BitVec.ofFin idx
+            set ((x, y) :: tbl)
+            pure y
+      let ((out, _), g') := ((AdversaryComp.exec EmptyOpEval handler D).run []).run g
+      loop k' (if out then hits + 1 else hits) g'
+  loop n 0 (mkStdGen seed)
+
+private def testLubyRackoffFeistel : IO Unit := do
+  -- Bijectivity sanity check (`feistel3Inv` inverts `feistel3`)
+  let invOk := (feistel3Inv toyBrokenPRF (1#2, 2#2, 3#2)
+    ((feistel3 toyBrokenPRF).eval (1#2, 2#2, 3#2) (3#2, 1#2))) == (3#2, 1#2)
+  assertCheck "Feistel-3R bijectivity check (feistel3Inv ∘ feistel3 = id)" invOk
+  let prfAdv := (feistel3_prf_red (Op := EmptySpec) toyBrokenPRF).applyToAdversary toyFeistelAdv
+  let realHits := execPRFTrials 400 true prfAdv 2027
+  let randHits := execPRFTrials 400 false prfAdv 2028
+  let advPRP := unsignedAdvantage EmptyOpEval toyFeistelAdv
+    (SecurePRP (feistel3 toyBrokenPRF)).left
+    (SecurePRP (feistel3 toyBrokenPRF)).right
+  let advPRF := unsignedAdvantage EmptyOpEval prfAdv
+    toyBrokenPRF.realOracle
+    (PRF.randomFunctionOracle (BitVec 2) (BitVec 2))
+  let tightLoss : Rat := ((2 * 1 : Nat) : Rat) / 4 + ((2 * 1 / 2 : Nat) : Rat) / 16
+  assertCheck s!"Feistel-3R PRP→PRF (real={realHits}/400, rand={randHits}/400, advPRP={advPRP}, 3*advPRF+loss={3 * advPRF + tightLoss})"
+    (realHits > randHits + 40 && advPRP ≤ 3 * advPRF + tightLoss)
+
+/-! ## Test 6: Tight Weight-2 Random-Self-Reducibility ElGamal (`ddh_elGamal_tight_indCpaPub_red`) -/
+
+private def testTightElGamalIndCpaPub : IO Unit := do
+  let ddhAdv := (ddh_elGamal_tight_indCpaPub_red (Op := EmptySpec) (AddCyclicGroup 6)).applyToAdversary toyIndCpaPubAdv
+  let realHits := execDDHTrials 400 true ddhAdv 777
+  let randHits := execDDHTrials 400 false ddhAdv 888
+  let advPub := unsignedAdvantage EmptyOpEval toyIndCpaPubAdv
+    ((elGamal (AddCyclicGroup 6)).indCpaPubOracle false)
+    ((elGamal (AddCyclicGroup 6)).indCpaPubOracle true)
+  let advDDH := unsignedAdvantage EmptyOpEval ddhAdv
+    (ddhRealOracle (AddCyclicGroup 6))
+    (ddhIdealOracle (AddCyclicGroup 6))
+  let tightBound : Rat := 2 * advDDH + (1 : Rat) / 7
+  -- Exact tightness: `advPub = 1`, `advDDH = 3/7`, so `2 * (3/7) + 1/7 = 1 = advPub`!
+  assertCheck s!"Tight Weight-2 ElGamal IND-CPA-Pub→DDH (real={realHits}/400, rand={randHits}/400, advPub={advPub}, 2*advDDH+1/7={tightBound})"
+    (realHits > randHits + 100 && advPub == 1 && advDDH == (3 : Rat) / 7 && advPub ≤ tightBound)
+
+/-! ## Test 7: Live Verified Constructive Proof Leaderboards -/
+
+/-- Dummy 16-bit PRF used purely to instantiate the parameterized Feistel leaderboard challenge. -/
+private def benchPRF16 : PRF (BitVec 16) (BitVec 16) (BitVec 16) where
+  eval k x := x ^^^ k
+
+private def testVerifiedLeaderboards : IO Unit := do
+  -- Leaderboard 1: 3-Round Luby–Rackoff Feistel (n = 16, q = 32)
+  let fTight  := (feistelTightSubmission benchPRF16 32).metrics
+  let fCoarse := (feistelCoarseSubmission benchPRF16 32).metrics
+  let fEntries := [fTight, fCoarse]
+  assertCheck "Feistel Leaderboard: Tight strictly dominates Coarse (Pareto frontier size = 1)"
+    (fTight.dominates fCoarse && !(fCoarse.dominates fTight) && (paretoFrontier fEntries).length == 1)
+  IO.println ""
+  IO.println (renderLeaderboard "3-Round Luby-Rackoff Feistel (n=16, q=32)" ⟨200, 400⟩ ((1 : Rat) / 10) fEntries)
+
+  -- Leaderboard 2A: ElGamal Multi-Message IND-CPA-Pub (|G|=11, q=2) — small q favors Hybrid!
+  let eHyb2   := (elGamalHybridSubmission (AddCyclicGroup 10) 2 (by decide)).metrics
+  let eTight2 := (elGamalTightSubmission (AddCyclicGroup 10) 2).metrics
+  let eEntries2 := [eHyb2, eTight2]
+  assertCheck "ElGamal Leaderboard (q=2): genuine Pareto frontier (size = 2)"
+    (!(eHyb2.dominates eTight2) && !(eTight2.dominates eHyb2) && (paretoFrontier eEntries2).length == 2)
+  IO.println ""
+  IO.println (renderLeaderboard "ElGamal IND-CPA-Pub (|G|=11, q=2, small-q regime)" ⟨50, 50⟩ ((1 : Rat) / 2) eEntries2)
+
+  -- Leaderboard 2B: ElGamal Multi-Message IND-CPA-Pub (|G|=11, q=64) — large q strongly favors Tight!
+  let eHyb64   := (elGamalHybridSubmission (AddCyclicGroup 10) 64 (by decide)).metrics
+  let eTight64 := (elGamalTightSubmission (AddCyclicGroup 10) 64).metrics
+  let eEntries64 := [eHyb64, eTight64]
+  assertCheck "ElGamal Leaderboard (q=64): genuine Pareto frontier (size = 2)"
+    (!(eHyb64.dominates eTight64) && !(eTight64.dominates eHyb64) && (paretoFrontier eEntries64).length == 2)
+  IO.println ""
+  IO.println (renderLeaderboard "ElGamal IND-CPA-Pub (|G|=11, q=64, large-q regime)" ⟨1000, 1000⟩ ((1 : Rat) / 2) eEntries64)
+
 /-- Entry point for executable reduction smoke tests. -/
 def main : IO Unit := do
   IO.println "=== ConstructiveCrypto Executable Reduction Smoke Tests ==="
@@ -166,4 +275,7 @@ def main : IO Unit := do
   testLengthTriplingPRG
   testHashThenPrfMacCollision
   testComposedElGamalIndCpaPub
-  IO.println "All executable smoke tests PASSED!"
+  testLubyRackoffFeistel
+  testTightElGamalIndCpaPub
+  testVerifiedLeaderboards
+  IO.println "\nAll executable smoke tests PASSED!"

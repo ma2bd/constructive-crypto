@@ -48,7 +48,15 @@ private def isConstructiveTarget (n : Name) : Bool :=
   s.startsWith "ConstructiveCrypto.WinReduction." ||
   s.startsWith "ConstructiveCrypto.ReductionFamily." ||
   s.startsWith "ConstructiveCrypto.WinReductionFamily." ||
-  s.endsWith "_red"
+  s.endsWith "_red" ||
+  n == ``ConstructiveCrypto.ddhTightGroupOpCombined ||
+  n == ``ConstructiveCrypto.ddhHybridGroupOpCombined ||
+  n == ``ConstructiveCrypto.ddhTightGroupOpRed ||
+  n == ``ConstructiveCrypto.ddhHybridGroupOpStepRed ||
+  n == ``ConstructiveCrypto.Examples.feistel3_red1 ||
+  n == ``ConstructiveCrypto.Examples.feistel3_red2 ||
+  n == ``ConstructiveCrypto.Examples.feistel3_red3 ||
+  n == ``ConstructiveCrypto.Examples.ddhTightRerandRed
 
 #eval show CoreM Unit from do
   let env ← getEnv

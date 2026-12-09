@@ -7,6 +7,7 @@ import Doc.Cost
 import Doc.Tactics
 import Doc.Examples
 import Doc.Showcases
+import Doc.Leaderboard
 
 open Verso.Genre Manual
 
@@ -133,3 +134,5 @@ Four invariants hold across every commit:
 {include 0 Doc.Examples}
 
 {include 0 Doc.Showcases}
+
+{include 0 Doc.Leaderboard}

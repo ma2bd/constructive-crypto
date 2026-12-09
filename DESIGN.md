@@ -595,5 +595,12 @@ All five milestones (M1–M5) are implemented, verified with zero `sorry` and ze
    - `ConstructiveCrypto/Calculus/{Assumptions,ProofTree,Compile,Soundness}.lean`
    - `ConstructiveCrypto/Cost/{ResourceAlgebra,ConstructivityB4}.lean`
    - `ConstructiveCrypto/Tactic/GameHopping.lean` & `Audit.lean`
-   - `ConstructiveCrypto/Examples/{Defs,Proofs,Showcases}/` & `Main.lean` (runtime `AdversaryComp.exec` + `StdGen` smoke tests)
+   - `ConstructiveCrypto/Examples/{Defs,Proofs,Showcases}/` & `Main.lean` (runtime `AdversaryComp.exec` + `StdGen` smoke tests + live leaderboard printer)
+   - `ConstructiveCrypto/Leaderboard.lean` (kernel-verified competitive proof leaderboards: `SingleIndChallenge`, `SingleIndSubmission`, opaque `GroupOpSpec`, Pareto frontiers, Bernstein–Lange `AT/ε` scoring, and live Feistel / ElGamal leaderboards)
    - `doc/` (standalone Verso manual using `ma2bd/verso` @ `mb/keyboard-page-navigation-v4.36.0`)
+4. **Milestone M6 Extensions (Feistel PRP, Tight ElGamal RSR & Verified Proof Leaderboards):**
+   - `ConstructiveCrypto/Semantics/ObsClose.lean` adds `IndexedStatisticalCoupling` (step-indexed per-query errors for tight birthday bounds $\sum_{k=0}^{q-1} \varepsilon_k$) and `obsClose_top_of_statisticalCoupling` (unbounded `.top` query statistical couplings when `step_err = 0`).
+   - `ConstructiveCrypto/Examples/Defs/PRP.lean` defines `idealPRPOracle`, `SecurePRP`, and proves both the tight ($\frac{q(q-1)}{2|\alpha|}$) and coarse ($\frac{q^2}{|\alpha|}$) PRP/PRF Switching Lemmas.
+   - `ConstructiveCrypto/Examples/Showcases/LubyRackoffFeistel.lean` mechanizes the standard-model 3-round Luby–Rackoff Feistel `PRF → PRP` theorem with both Bellare–Rogaway deferred-`RF₁` tight bounds and coarse bounds, plus `feistel3_tight_strictly_dominates_coarse`.
+   - `ConstructiveCrypto/Examples/Showcases/ElGamalTightIndCpaPub.lean` mechanizes Bellare–Boldyreva–Micali constant-weight-2 random-self-reducibility for ElGamal `IND-CPA-Pub` over `PrimeOrderCyclicGroup G` (valid for unbounded `.top` queries with statistical loss $1/|G|$).
+   - `ConstructiveCrypto/Leaderboard.lean` turns competing proofs into kernel-verified leaderboards with opaque-`Op` cost fairness (`GroupOpSpec G` + `groupATCostModel`), proving strict Pareto dominance on the Feistel leaderboard (`feistelLeaderboard_tight_dominates_coarse`) and a genuine 2-point Pareto frontier on the ElGamal leaderboard (`elGamalLeaderboard_pareto_frontier`).

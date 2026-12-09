@@ -52,7 +52,8 @@ Defined in [`ConstructiveCrypto/Semantics/ObsClose.lean`](https://github.com/ma2
 * Deterministic state abstraction (`CorrectAbstraction` → `obsEq_of_correctAbstraction`),
 * Probabilistic state abstraction (`CorrectAbstractionBind` → `obsEq_of_correctAbstractionBind`),
 * Query-bounded state abstraction (`CorrectAbstractionBounded` → `obsEqBounded_of_correctAbstractionBounded`),
-* Quantitative statistical coupling (`StatisticalCoupling` → `obsClose_of_statisticalCoupling`).
+* Uniform and unbounded-query statistical coupling (`StatisticalCoupling` → `obsClose_of_statisticalCoupling`, `obsClose_top_of_statisticalCoupling`),
+* Step-indexed statistical coupling for tight birthday bounds (`IndexedStatisticalCoupling` → `obsClose_of_indexedStatisticalCoupling`).
 
 {docstring ObsClose}
 
@@ -75,6 +76,12 @@ Defined in [`ConstructiveCrypto/Semantics/ObsClose.lean`](https://github.com/ma2
 {docstring StatisticalCoupling}
 
 {docstring obsClose_of_statisticalCoupling}
+
+{docstring obsClose_top_of_statisticalCoupling}
+
+{docstring IndexedStatisticalCoupling}
+
+{docstring obsClose_of_indexedStatisticalCoupling}
 
 # Identical-Until-Bad and Fundamental Lemma
 
