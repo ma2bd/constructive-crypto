@@ -1042,6 +1042,8 @@ inductive GroupOpIdx (G : Type) where
   | mul (a b : G)
   /-- Group exponentiation `base ^ exp`. -/
   | pow (base : G) (exp : Nat)
+  /-- Group inversion `a⁻¹`. -/
+  | inv (a : G)
 
 /-- Oracle signature for opaque group operations over `G`. -/
 def GroupOpSpec (G : Type) : OracleSpec (GroupOpIdx G) := fun _ => G
@@ -1050,6 +1052,7 @@ def GroupOpSpec (G : Type) : OracleSpec (GroupOpIdx G) := fun _ => G
 def evalGroupOp (G : Type) [grp : FiniteCyclicGroup G] : OpEval (GroupOpSpec G)
   | .mul a b      => grp.mul a b
   | .pow base exp => grp.pow base exp
+  | .inv a        => grp.inv a
 
 /-- Opaque group multiplication call inside `ReductionComp (GroupOpSpec G)`. -/
 def ReductionComp.groupMul {O_I S G : Type} {O : OracleSpec O_I} (a b : G) :
@@ -1070,6 +1073,7 @@ def groupATCostModel (G : Type) : CostModel (GroupOpIdx G) Unit ATCost where
   opCost
     | .mul _ _ => ⟨4, 2⟩
     | .pow _ _ => ⟨32, 64⟩
+    | .inv _   => ⟨4, 2⟩
   readCost     := ⟨1, 1⟩
   writeCost    := ⟨1, 1⟩
 
@@ -1676,5 +1680,793 @@ theorem elGamalLeaderboard_pareto_frontier (inst : PrimeGroupInst) (q : Nat) (hq
   refine ⟨hNotHT, hNotTH, ?_, ?_⟩
   · simp [SubmissionMetrics.isParetoOptimal, hRefl, hNotTH]
   · simp [SubmissionMetrics.isParetoOptimal, hRefl, hNotHT]
+
+/-! ## 4. Parametric Scheme-Design Challenges & Memory-Tightness Leaderboard -/
+
+/-- Objective 6-axis metrics for a verified **scheme + reduction** submission to a
+`ParametricSchemeChallenge`:
+1. `schemeOpCost` — per-encryption operational `ATCost` of the submitted scheme itself,
+2. `bandwidth` — ciphertext size in abstract group elements / blocks,
+3. `weight` — tightness loss factor `W`,
+4. `statLoss` — additive statistical loss `δ`,
+5. `totalOverheadAT` — memory-aware Bernstein–Lange reduction overhead via `ATCost.withMemory`,
+6. `peakMem` — certified peak reduction state memory in machine words. -/
+structure SchemeSubmissionMetrics where
+  /-- Human-readable label for the scheme + proof submission. -/
+  name            : String
+  /-- Operational `ATCost` of one encryption call under the submitted scheme. -/
+  schemeOpCost    : ATCost
+  /-- Ciphertext bandwidth (in abstract group elements / bitstring blocks). -/
+  bandwidth       : Nat
+  /-- Reduction tightness multiplier `W`. -/
+  weight          : Nat
+  /-- Additive statistical loss `δ`. -/
+  statLoss        : Rat
+  /-- Memory-aware Bernstein–Lange reduction overhead (`ATCost.withMemory`). -/
+  totalOverheadAT : ATCost
+  /-- Certified peak reduction state memory in machine words. -/
+  peakMem         : Nat
+  deriving Repr
+
+/-- 6-axis Pareto dominance: `m₁` dominates `m₂` iff `m₁` is at least as good as `m₂` on ALL six
+axes (`schemeOpCost`, `bandwidth`, `weight`, `statLoss`, `totalOverheadAT`, `peakMem`) and
+strictly better on at least one! -/
+def SchemeSubmissionMetrics.dominates (m₁ m₂ : SchemeSubmissionMetrics) : Bool :=
+  let leAll :=
+    decide (m₁.schemeOpCost.area ≤ m₂.schemeOpCost.area) &&
+    decide (m₁.schemeOpCost.time ≤ m₂.schemeOpCost.time) &&
+    decide (m₁.bandwidth ≤ m₂.bandwidth) &&
+    decide (m₁.weight ≤ m₂.weight) &&
+    decide (m₁.statLoss ≤ m₂.statLoss) &&
+    decide (m₁.totalOverheadAT.area ≤ m₂.totalOverheadAT.area) &&
+    decide (m₁.totalOverheadAT.time ≤ m₂.totalOverheadAT.time) &&
+    decide (m₁.peakMem ≤ m₂.peakMem)
+  let ltAny :=
+    decide (m₁.schemeOpCost.area < m₂.schemeOpCost.area) ||
+    decide (m₁.schemeOpCost.time < m₂.schemeOpCost.time) ||
+    decide (m₁.bandwidth < m₂.bandwidth) ||
+    decide (m₁.weight < m₂.weight) ||
+    decide (m₁.statLoss < m₂.statLoss) ||
+    decide (m₁.totalOverheadAT.area < m₂.totalOverheadAT.area) ||
+    decide (m₁.totalOverheadAT.time < m₂.totalOverheadAT.time) ||
+    decide (m₁.peakMem < m₂.peakMem)
+  leAll && ltAny
+
+/-- A scheme submission `m` is Pareto-optimal in `board` iff no entry in `board` dominates it. -/
+def SchemeSubmissionMetrics.isParetoOptimal (m : SchemeSubmissionMetrics)
+    (board : List SchemeSubmissionMetrics) : Bool :=
+  !(board.any fun other => other.dominates m)
+
+/-- Compute the 6-axis Pareto frontier of a list of scheme submissions. -/
+def schemeParetoFrontier (board : List SchemeSubmissionMetrics) : List SchemeSubmissionMetrics :=
+  board.filter fun m => m.isParetoOptimal board
+
+/-- Bernstein–Lange cost-ratio estimate for a scheme submission given a hypothetical target attacker
+with `AT` cost `advAT` and advantage `epsAdv`. -/
+def SchemeSubmissionMetrics.blCostRatio (m : SchemeSubmissionMetrics)
+    (advAT : ATCost) (epsAdv : Rat) : Option Rat :=
+  if epsAdv ≤ m.statLoss then none
+  else
+    let num := ((advAT.area + m.totalOverheadAT.area : Nat) : Rat) *
+               ((advAT.time + m.totalOverheadAT.time : Nat) : Rat) *
+               (m.weight : Rat)
+    let den := epsAdv - m.statLoss
+    some (num / den)
+
+/-- Format a human-readable 6-axis scheme-design leaderboard table showing scheme cost, bandwidth,
+tightness, statistical loss, memory-aware reduction overhead, peak memory words, and Pareto status. -/
+def renderSchemeLeaderboard (title : String) (board : List SchemeSubmissionMetrics) : String :=
+  let header :=
+    s!"=== Scheme-Design Leaderboard: {title} ===\n" ++
+    "Submission                    | Scheme(A,T) | BW | W    | StatLoss     | RedAT(A,T)        | Mem | Pareto\n" ++
+    "------------------------------+-------------+----+------+--------------+-------------------+-----+-------"
+  let pad (s : String) (w : Nat) : String :=
+    if s.length ≥ w then s else s ++ String.ofList (List.replicate (w - s.length) ' ')
+  let row (m : SchemeSubmissionMetrics) : String :=
+    let scStr  := s!"({m.schemeOpCost.area},{m.schemeOpCost.time})"
+    let atStr  := s!"({m.totalOverheadAT.area},{m.totalOverheadAT.time})"
+    let parStr := if m.isParetoOptimal board then "YES *" else "dom."
+    s!"{pad m.name 29} | {pad scStr 11} | {pad (toString m.bandwidth) 2} | {pad (toString m.weight) 4} | {pad (toString m.statLoss) 12} | {pad atStr 17} | {pad (toString m.peakMem) 3} | {parStr}"
+  String.intercalate "\n" (header :: board.map row)
+
+/-- **Strictly Parametric Scheme-Design Challenge (`ParametricSchemeChallenge`)**:
+challenges contestants to design **both** a cryptographic scheme (using ONLY the opaque handle
+`Ctx` and metered primitive operations `Op`) AND a constructive reduction from a fixed assumption
+`assumption`, verified simultaneously for:
+1. Functional correctness (`schemeCorrect`),
+2. Metered scheme operational cost (`schemeCostBound`) and ciphertext `schemeBandwidth`,
+3. Constructive security soundness across **every** concrete `Inst`,
+4. Metered reduction compute overhead (`initCost`, `stepCost`),
+5. Certified peak state memory (`PeakStateLeBounded` in words) billed into `ATCost.withMemory`! -/
+structure ParametricSchemeChallenge : Type 2 where
+  /-- Human-readable challenge title. -/
+  title           : String
+  /-- Opaque handle type visible to both submitted schemes and reduction programs. -/
+  Ctx             : Type 1
+  /-- Semantic instantiation type visible only to correctness and soundness proofs. -/
+  Inst            : Type 1
+  /-- Forgetful projection erasing concrete implementations from `Inst` to `Ctx`. -/
+  toHandle        : Inst → Ctx
+  /-- Query index type for metered primitive operations `Op`. -/
+  OpI             : Ctx → Type
+  /-- Metered primitive operation oracle signature. -/
+  Op              : (ctx : Ctx) → OracleSpec (OpI ctx)
+  /-- Semantic evaluator for `Op` given a concrete `Inst`. -/
+  evalOp          : (inst : Inst) → OpEval (Op (toHandle inst))
+  /-- Query index type for the underlying hard assumption. -/
+  IA              : Ctx → Type
+  /-- Oracle specification for the underlying hard assumption. -/
+  OA              : (ctx : Ctx) → OracleSpec (IA ctx)
+  /-- Underlying hard indistinguishability assumption for each concrete `Inst`. -/
+  assumption      : (inst : Inst) → IndGame (OA (toHandle inst))
+  /-- Query index type for the target scheme security game. -/
+  IT              : Ctx → Type
+  /-- Target security game oracle specification. -/
+  OT              : (ctx : Ctx) → OracleSpec (IT ctx)
+  /-- Parametric scheme representation type over opaque handle `ctx`. -/
+  SchemeType      : Ctx → Type
+  /-- Target security game instantiated with a submitted scheme on concrete `inst`. -/
+  targetGame      : (inst : Inst) → SchemeType (toHandle inst) → IndGame (OT (toHandle inst))
+  /-- Functional correctness predicate for a submitted scheme on concrete `inst`. -/
+  schemeCorrect   : (inst : Inst) → SchemeType (toHandle inst) → Prop
+  /-- Honest operational cost certification predicate for a submitted scheme. -/
+  schemeCostBound : (ctx : Ctx) → SchemeType ctx → ATCost → Prop
+  /-- Ciphertext bandwidth metric (in abstract elements/blocks) of a submitted scheme. -/
+  schemeBandwidth : (ctx : Ctx) → SchemeType ctx → Nat
+  /-- Honest `ATCost` model billing primitive operations `Op`, oracle calls, randomness, and state. -/
+  costModel       : (ctx : Ctx) → CostModel (OpI ctx) (IA ctx) ATCost
+  /-- Query budget `q` for target adversaries. -/
+  queryBound      : Nat
+
+/-- A **machine-checked scheme + reduction submission** to a `ParametricSchemeChallenge`:
+both the scheme AND the reduction program are strictly parametric over `ch.Ctx`, certified for
+correctness, scheme cost, ciphertext bandwidth, security soundness, compute overhead, AND
+peak state memory footprint (`PeakStateLeBounded`)! -/
+structure ParametricSchemeSubmission (ch : ParametricSchemeChallenge) : Type 2 where
+  /-- Human-readable label for the submission. -/
+  name             : String
+  /-- Strictly parametric scheme program seeing ONLY opaque `ch.Ctx`. -/
+  scheme           : (ctx : ch.Ctx) → ch.SchemeType ctx
+  /-- Machine-checked functional correctness for EVERY concrete instantiation `inst`. -/
+  correct          : ∀ inst : ch.Inst, ch.schemeCorrect inst (scheme (ch.toHandle inst))
+  /-- Certified per-encryption operational `ATCost` of the scheme. -/
+  schemeOpCost     : ATCost
+  /-- Machine-checked proof that `scheme` satisfies `schemeOpCost` for EVERY `ctx`. -/
+  schemeCost_sound : ∀ ctx : ch.Ctx, ch.schemeCostBound ctx (scheme ctx) schemeOpCost
+  /-- Ciphertext bandwidth (in abstract group elements / blocks). -/
+  bandwidth        : Nat
+  /-- Proof that `scheme`'s bandwidth equals `bandwidth` for EVERY `ctx`. -/
+  bandwidth_eq     : ∀ ctx : ch.Ctx, ch.schemeBandwidth ctx (scheme ctx) = bandwidth
+  /-- Strictly parametric reduction family seeing ONLY opaque `ch.Ctx`. -/
+  family           : (ctx : ch.Ctx) → ReductionFamily (ch.Op ctx) (ch.OA ctx) (ch.OT ctx)
+  /-- Uniform integer weight `W > 0`. -/
+  weight           : Nat
+  /-- Proof that `weight > 0`. -/
+  weightPos        : 0 < weight
+  /-- Proof that `(family ctx).weight = weight` for EVERY `ctx`. -/
+  weight_eq        : ∀ ctx : ch.Ctx, (family ctx).weight = weight
+  /-- Additive statistical loss `δ(inst)` for each concrete instantiation `inst`. -/
+  statLoss         : ch.Inst → Rat
+  /-- Proof that `0 ≤ statLoss inst`. -/
+  statLossNonneg   : ∀ inst : ch.Inst, 0 ≤ statLoss inst
+  /-- Machine-checked universal security bound for EVERY `inst` and EVERY `q`-query adversary `D`. -/
+  soundness        : ∀ (inst : ch.Inst)
+      (D : AdversaryComp (ch.Op (ch.toHandle inst)) (ch.OT (ch.toHandle inst)) Bool),
+      AdversaryQueryLe (.ofNat ch.queryBound) D →
+      unsignedAdvantage (ch.evalOp inst) D
+        (ch.targetGame inst (scheme (ch.toHandle inst))).left
+        (ch.targetGame inst (scheme (ch.toHandle inst))).right ≤
+      (weight : Rat) *
+        unsignedAdvantage (ch.evalOp inst)
+          (((family (ch.toHandle inst)).combine
+            (by rw [weight_eq]; exact weightPos)).applyToAdversary D)
+          (ch.assumption inst).left (ch.assumption inst).right +
+      statLoss inst
+  /-- Certified per-branch initialization compute cost. -/
+  initCost         : ATCost
+  /-- Certified per-query step compute cost. -/
+  stepCost         : ATCost
+  /-- Machine-checked proof of `initCost` for EVERY `ctx` and branch. -/
+  initCost_sound   : ∀ (ctx : ch.Ctx) (idx : Fin (family ctx).weight),
+      AdversaryCostLe (ch.costModel ctx) initCost ((family ctx).select idx).red.initialState
+  /-- Machine-checked proof of `stepCost` for EVERY `ctx`, branch, and query. -/
+  stepCost_sound   : ∀ (ctx : ch.Ctx) (idx : Fin (family ctx).weight) (q₂ : ch.IT ctx),
+      ReductionCostLe (ch.costModel ctx) stepCost (((family ctx).select idx).red.queries q₂)
+  /-- Word-count footprint function for every branch's reduction state type. -/
+  stateMem         : ∀ (ctx : ch.Ctx) (idx : Fin (family ctx).weight),
+      ((family ctx).select idx).red.stateType → Nat
+  /-- Certified peak state memory (in words) across all `ch.queryBound` queries. -/
+  peakMem          : Nat
+  /-- Machine-checked `PeakStateLeBounded` certificate for EVERY `ctx` and branch! -/
+  peakMem_sound    : ∀ (ctx : ch.Ctx) (idx : Fin (family ctx).weight),
+      ∃ peakAt : Nat → Nat,
+        peakAt ch.queryBound ≤ peakMem ∧
+        Nonempty (((family ctx).select idx).red.PeakStateLeBounded (stateMem ctx idx) peakAt)
+
+/-- Extract objective 6-axis `SchemeSubmissionMetrics` from a verified `ParametricSchemeSubmission`
+on a concrete instantiation `inst`, billing persistent state memory via `ATCost.withMemory`. -/
+def ParametricSchemeSubmission.metrics {ch : ParametricSchemeChallenge}
+    (sub : ParametricSchemeSubmission ch) (inst : ch.Inst) : SchemeSubmissionMetrics :=
+  let combOverhead : ATCost := if sub.weight > 1 then ⟨2, 2⟩ else ⟨0, 0⟩
+  let q := ch.queryBound
+  let baseOverhead : ATCost :=
+    ⟨combOverhead.area + sub.initCost.area + q * sub.stepCost.area,
+     combOverhead.time + sub.initCost.time + q * sub.stepCost.time⟩
+  { name            := sub.name
+    schemeOpCost    := sub.schemeOpCost
+    bandwidth       := sub.bandwidth
+    weight          := sub.weight
+    statLoss        := sub.statLoss inst
+    totalOverheadAT := baseOverhead.withMemory sub.peakMem
+    peakMem         := sub.peakMem }
+
+/-! ### 4A. Live Scheme-Design Leaderboard: `DDH → IND-CPA-Pub` Public-Key Encryption Design -/
+
+/-- Strictly parametric group-based public-key encryption scheme over opaque `GroupHandle`:
+`keygen`, `encrypt`, and `decrypt` are explicit `Comp` programs using ONLY `GroupOpSpec ctx.G`
+so even the scheme's own exponentiations/multiplications are type-enforced and metered! -/
+structure GroupPubEncScheme (ctx : GroupHandle) where
+  /-- Deterministic key-generation program given secret randomness `kr : Fin ctx.order`. -/
+  keygen    : Fin ctx.order → AdversaryComp (GroupOpSpec ctx.G) EmptySpec (ctx.G × Fin ctx.order)
+  /-- Deterministic encryption program given `(pk, msg, er)` returning a ciphertext `ctx.G × ctx.G`. -/
+  encrypt   : ctx.G → ctx.G → Fin ctx.order → AdversaryComp (GroupOpSpec ctx.G) EmptySpec (ctx.G × ctx.G)
+  /-- Deterministic decryption program given `(sk, ct)` recovering `Option ctx.G`. -/
+  decrypt   : Fin ctx.order → (ctx.G × ctx.G) → AdversaryComp (GroupOpSpec ctx.G) EmptySpec (Option ctx.G)
+  /-- Ciphertext bandwidth in group elements. -/
+  bandwidth : Nat
+
+/-- Randomized encryption program sampling `er ← Fin ctx.order` and invoking `sch.encrypt`,
+used to meter the full per-encryption `ATCost` (including randomness generation). -/
+def GroupPubEncScheme.encryptRand {ctx : GroupHandle} (sch : GroupPubEncScheme ctx)
+    (pk m : ctx.G) : AdversaryComp (GroupOpSpec ctx.G) EmptySpec (ctx.G × ctx.G) :=
+  (Comp.call (AdversaryEffect.rand (.uniformFin ctx.order ctx.orderPos)) Comp.pure).bind
+    (fun r => sch.encrypt pk m r)
+
+/-- Pure deterministic evaluator for `AdversaryComp (GroupOpSpec inst.G) EmptySpec α`. -/
+def evalGroupCompDet (inst : PrimeGroupInst) {α : Type} :
+    AdversaryComp (GroupOpSpec inst.G) EmptySpec α → α
+  | .pure a => a
+  | .call (.op p) k =>
+    letI := inst.grp.toFiniteCyclicGroup
+    evalGroupCompDet inst (k (evalGroupOp inst.G p))
+  | .call (.oracle q) _ => Empty.elim q
+  | .call (.rand (.uniformFin _ hn)) k => evalGroupCompDet inst (k ⟨0, hn⟩)
+
+/-- Evaluate a `GroupPubEncScheme` under a concrete `PrimeGroupInst` into a semantic `PubEnc`. -/
+def GroupPubEncScheme.toPubEnc (inst : PrimeGroupInst)
+    (sch : GroupPubEncScheme inst.toHandle) :
+    PubEnc inst.G (Fin inst.grp.order) inst.G (Fin inst.grp.order) (Fin inst.grp.order) (inst.G × inst.G) where
+  keygen kr   := evalGroupCompDet inst (sch.keygen kr)
+  enc pk m er := evalGroupCompDet inst (sch.encrypt pk m er)
+  dec sk c    := evalGroupCompDet inst (sch.decrypt sk c)
+
+/-- Functional correctness of a `PubEnc` scheme: decrypting any honestly encrypted message
+recovers `some m`. -/
+def pubEncCorrect {PK SK M KR ER C : Type} (E : PubEnc PK SK M KR ER C) : Prop :=
+  ∀ (kr : KR) (er : ER) (m : M),
+    let (pk, sk) := E.keygen kr
+    E.dec sk (E.enc pk m er) = some m
+
+/-- Functional correctness of ElGamal over every `FiniteCyclicGroup G`. -/
+theorem elGamal_correct (G : Type) [grp : FiniteCyclicGroup G] :
+    pubEncCorrect (elGamal G) := by
+  intro kr er m
+  dsimp only [elGamal]
+  congr 1
+  rw [grp.pow_mul, grp.pow_mul, Nat.mul_comm er.val kr.val, grp.mul_assoc]
+  have hcancel : grp.mul (grp.pow grp.gen (kr.val * er.val))
+      (grp.inv (grp.pow grp.gen (kr.val * er.val))) = grp.one := by
+    rw [grp.mul_comm, grp.inv_mul]
+  rw [hcancel, grp.mul_comm, grp.one_mul]
+
+/-- Honest `ATCost` model for metering scheme programs over `GroupOpSpec G` (matching
+`groupATCostModel`: `pow = ⟨32, 64⟩`, `mul = ⟨4, 2⟩`, `inv = ⟨4, 2⟩`, `rand = ⟨2, 2⟩`). -/
+def groupSchemeATCostModel (G : Type) : CostModel (GroupOpIdx G) Empty ATCost where
+  oracleCost e := Empty.elim e
+  randCost _   := ⟨2, 2⟩
+  opCost
+    | .mul _ _ => ⟨4, 2⟩
+    | .pow _ _ => ⟨32, 64⟩
+    | .inv _   => ⟨4, 2⟩
+  readCost     := ⟨1, 1⟩
+  writeCost    := ⟨1, 1⟩
+
+/-- Helper: invoke an opaque `GroupOpIdx` operation inside `AdversaryComp (GroupOpSpec G) EmptySpec`. -/
+private def advGroupOp {G : Type} (p : GroupOpIdx G) :
+    AdversaryComp (GroupOpSpec G) EmptySpec G :=
+  Comp.call (AdversaryEffect.op p) Comp.pure
+
+/-- Strictly parametric ElGamal public-key encryption scheme written solely over `GroupHandle`
+and `GroupOpSpec ctx.G` (`1 rand + 2 pow + 1 mul` → `schemeOpCost = ⟨70, 132⟩`, `bandwidth = 2`). -/
+def elGamalParamScheme (ctx : GroupHandle) : GroupPubEncScheme ctx where
+  keygen sk :=
+    (advGroupOp (GroupOpIdx.pow ctx.gen sk.val)).bind fun pk =>
+      Comp.pure (pk, sk)
+  encrypt pk m r :=
+    (advGroupOp (GroupOpIdx.pow ctx.gen r.val)).bind fun c₁ =>
+    (advGroupOp (GroupOpIdx.pow pk r.val)).bind fun shared =>
+    (advGroupOp (GroupOpIdx.mul m shared)).bind fun c₂ =>
+      Comp.pure (c₁, c₂)
+  decrypt sk c :=
+    (advGroupOp (GroupOpIdx.pow c.1 sk.val)).bind fun shared =>
+    (advGroupOp (GroupOpIdx.inv shared)).bind fun invShared =>
+    (advGroupOp (GroupOpIdx.mul c.2 invShared)).bind fun m =>
+      Comp.pure (some m)
+  bandwidth := 2
+
+/-- Semantic equivalence: `elGamalParamScheme` evaluates identically to `elGamal inst.G`! -/
+private theorem elGamalParamScheme_toPubEnc_eq (inst : PrimeGroupInst) :
+    letI := inst.grp.toFiniteCyclicGroup
+    (elGamalParamScheme inst.toHandle).toPubEnc inst = elGamal inst.G := rfl
+
+/-- Metered per-encryption cost of `elGamalParamScheme`: `⟨70, 132⟩` (`1 rand + 2 pow + 1 mul`). -/
+private theorem elGamalParamScheme_cost_sound (ctx : GroupHandle) :
+    ∀ pk m, AdversaryCostLe (groupSchemeATCostModel ctx.G) ⟨70, 132⟩
+      ((elGamalParamScheme ctx).encryptRand pk m) := by
+  intro pk m
+  have hrand : AdversaryCostLe (groupSchemeATCostModel ctx.G) ⟨2, 2⟩
+      (Comp.call (AdversaryEffect.rand (.uniformFin ctx.order ctx.orderPos)) Comp.pure :
+        AdversaryComp (GroupOpSpec ctx.G) EmptySpec (Fin ctx.order)) := by
+    refine AdversaryCostLe.mono (AdversaryCostLe.call (M := groupSchemeATCostModel ctx.G)
+      (Op := GroupOpSpec ctx.G) (O := EmptySpec)
+      (AdversaryEffect.rand (.uniformFin ctx.order ctx.orderPos)) Comp.pure
+      (fun _ => AdversaryCostLe.pure _)) ?_
+    exact ⟨Nat.le_refl _, Nat.le_refl _⟩
+  have hpow : ∀ (base : ctx.G) (exp : Nat),
+      AdversaryCostLe (groupSchemeATCostModel ctx.G) ⟨32, 64⟩ (advGroupOp (GroupOpIdx.pow base exp)) := by
+    intro base exp
+    refine AdversaryCostLe.mono (AdversaryCostLe.call (M := groupSchemeATCostModel ctx.G)
+      (AdversaryEffect.op (GroupOpIdx.pow base exp)) Comp.pure
+      (fun _ => AdversaryCostLe.pure _)) ?_
+    exact ⟨Nat.le_refl _, Nat.le_refl _⟩
+  have hmul : ∀ (a b : ctx.G),
+      AdversaryCostLe (groupSchemeATCostModel ctx.G) ⟨4, 2⟩ (advGroupOp (GroupOpIdx.mul a b)) := by
+    intro a b
+    refine AdversaryCostLe.mono (AdversaryCostLe.call (M := groupSchemeATCostModel ctx.G)
+      (AdversaryEffect.op (GroupOpIdx.mul a b)) Comp.pure
+      (fun _ => AdversaryCostLe.pure _)) ?_
+    exact ⟨Nat.le_refl _, Nat.le_refl _⟩
+  dsimp only [GroupPubEncScheme.encryptRand, elGamalParamScheme]
+  refine AdversaryCostLe.mono
+    (AdversaryCostLe.bind hrand fun r =>
+     AdversaryCostLe.bind (hpow ctx.gen r.val) fun c₁ =>
+     AdversaryCostLe.bind (hpow pk r.val) fun shared =>
+     AdversaryCostLe.bind (hmul m shared) fun c₂ =>
+     AdversaryCostLe.pure (c₁, c₂)) ?_
+  dsimp only [ResourceAlgebra.le, ResourceAlgebra.seq, ResourceAlgebra.zero]
+  exact ⟨by omega, by omega⟩
+
+/-- **Live Scheme-Design Challenge**: design a parametric group PKE scheme + constructive
+`DDH → IND-CPA-Pub` security proof, ranked on all 6 axes (`schemeOpCost`, `bandwidth`, `weight`,
+`statLoss`, memory-aware `totalOverheadAT`, and `peakMem`)! -/
+def ddhPubEncSchemeChallenge (q : Nat) : ParametricSchemeChallenge where
+  title           := s!"DDH → IND-CPA-Pub PKE Scheme Design (q = {q})"
+  Ctx             := GroupHandle
+  Inst            := PrimeGroupInst
+  toHandle        := PrimeGroupInst.toHandle
+  OpI ctx         := GroupOpIdx ctx.G
+  Op ctx          := GroupOpSpec ctx.G
+  evalOp inst     := letI := inst.grp.toFiniteCyclicGroup; evalGroupOp inst.G
+  IA _            := Unit
+  OA ctx          := DDHSpec ctx.G
+  assumption inst := letI := inst.grp.toFiniteCyclicGroup; DecisionalDH inst.G
+  IT ctx          := Unit ⊕ (ctx.G × ctx.G)
+  OT ctx          := PubLoRSpec ctx.G ctx.G (ctx.G × ctx.G)
+  SchemeType ctx  := GroupPubEncScheme ctx
+  targetGame inst sch :=
+    letI := inst.grp.toFiniteCyclicGroup
+    IndCpaPub (sch.toPubEnc inst)
+  schemeCorrect inst sch := pubEncCorrect (sch.toPubEnc inst)
+  schemeCostBound ctx sch c := ∀ pk m, AdversaryCostLe (groupSchemeATCostModel ctx.G) c (sch.encryptRand pk m)
+  schemeBandwidth _ sch := sch.bandwidth
+  costModel ctx   := groupATCostModel ctx.G
+  queryBound      := q
+
+/-! ### 4B. Zero-Memory Tight RSR Reduction (`peakMem = 0` words, strictly dominating cached RSR!) -/
+
+/-- Strictly parametric **zero-memory** (`stateType = Unit`, `peakMem = 0` words!) tight RSR
+reduction for ElGamal `IND-CPA-Pub`: re-queries the stateless DDH challenge oracle on demand
+instead of caching `(g^a, g^b, g^z)` in 3 words of local state!
+Drops `initCost` from `⟨1, 1⟩ → ⟨0, 0⟩` and `peakMem` from `3 → 0` words while keeping identical
+`stepCost = ⟨145, 267⟩`! -/
+def ddhTightZeroMemParamRed (ctx : GroupHandle) (b : Bool) :
+    OracleReduction (GroupOpSpec ctx.G) (DDHSpec ctx.G) (PubLoRSpec ctx.G ctx.G (ctx.G × ctx.G)) where
+  stateType := Unit
+  initialState := Comp.pure ()
+  queries q :=
+    match q with
+    | .inl () =>
+      (ReductionComp.query ()).bind fun st =>
+      Comp.pure st.1
+    | .inr p =>
+      (ReductionComp.query ()).bind fun st =>
+      (ReductionComp.sampleFin ctx.order ctx.orderPos).bind fun u =>
+      (ReductionComp.sampleFin ctx.order ctx.orderPos).bind fun v =>
+      (ReductionComp.groupPow st.2.1 u.val).bind fun p₁ =>
+      (ReductionComp.groupPow ctx.gen v.val).bind fun p₂ =>
+      (ReductionComp.groupMul p₁ p₂).bind fun c₁ =>
+      (ReductionComp.groupPow st.2.2 u.val).bind fun p₃ =>
+      (ReductionComp.groupPow st.1 v.val).bind fun p₄ =>
+      (ReductionComp.groupMul p₃ p₄).bind fun prod =>
+      let m := if b then p.2 else p.1
+      (ReductionComp.groupMul m prod).bind fun c₂ =>
+      Comp.pure (c₁, c₂)
+
+/-- Strictly parametric zero-memory weight-2 tight RSR reduction family. -/
+def ddhTightZeroMemParamFamily (ctx : GroupHandle) :
+    ReductionFamily (GroupOpSpec ctx.G) (DDHSpec ctx.G) (PubLoRSpec ctx.G ctx.G (ctx.G × ctx.G)) :=
+  ReductionFamily.append
+    (ReductionFamily.single { red := ddhTightZeroMemParamRed ctx false, flip := false })
+    (ReductionFamily.single { red := ddhTightZeroMemParamRed ctx true,  flip := true  })
+
+/-- Standalone **zero-`Classical.choice`** zero-memory tight weight-2 DDH distinguisher. -/
+def ddhTightZeroMemParamCombined (ctx : GroupHandle) :
+    WinReduction (GroupOpSpec ctx.G) (DDHSpec ctx.G) (PubLoRSpec ctx.G ctx.G (ctx.G × ctx.G)) Bool Bool :=
+  (ddhTightZeroMemParamFamily ctx).combine (Nat.zero_lt_succ 1)
+
+#audit_constructive ddhTightZeroMemParamCombined
+
+/-- Exact observational equivalence between zero-memory and cached tight RSR on any DDH oracle
+whose query simply returns its immutable triple `(g^a, g^b, g^z)`. -/
+private theorem ddhTightZeroMemParamRed_obsEq_cached (inst : PrimeGroupInst) (b : Bool)
+    (initDist : Dist (inst.G × inst.G × inst.G)) :
+    letI := inst.grp.toFiniteCyclicGroup
+    let o : OracleImpl (DDHSpec inst.G) :=
+      { stateType := inst.G × inst.G × inst.G, initialState := initDist, queries := fun _ st => Dist.pure (st, st) }
+    ObsEq
+      ((ddhTightZeroMemParamRed inst.toHandle b).apply (evalGroupOp inst.G) o)
+      ((ddhTightParamRed inst.toHandle b).apply (evalGroupOp inst.G) o) := by
+  letI := inst.grp.toFiniteCyclicGroup
+  intro o
+  obs_eq_by_abstraction (fun st : Unit × (inst.G × inst.G × inst.G) => (st.2, st.2))
+  refine ⟨?_, ?_⟩
+  · simp only [OracleReduction.apply, ddhTightZeroMemParamRed, ddhTightParamRed,
+      AdversaryComp.query, Comp.query, OracleReduction.evalAdversaryState,
+      Dist.bind_assoc, Dist.pure_bind, Dist.map, o]
+  · intro query ⟨u, t⟩
+    cases u
+    cases query with
+    | inl u₀ =>
+      cases u₀
+      simp only [OracleReduction.apply, ddhTightZeroMemParamRed, ddhTightParamRed,
+        ReductionComp.query, ReductionComp.get, Comp.query, Comp.bind,
+        OracleReduction.evalReduction, Dist.pure_bind, Dist.map_pure, mapSecond, o]
+    | inr p =>
+      simp only [OracleReduction.apply, ddhTightZeroMemParamRed, ddhTightParamRed,
+        ReductionComp.query, ReductionComp.get, ReductionComp.sampleFin, ReductionComp.groupPow,
+        ReductionComp.groupMul, ReductionComp.op, Comp.query, Comp.bind,
+        OracleReduction.evalReduction, Dist.pure_bind, Dist.map_bind, Dist.map_pure,
+        mapSecond, o]
+
+private theorem ddhTightZeroMemParam_unsignedAdvantage_eq (inst : PrimeGroupInst)
+    (D : AdversaryComp (GroupOpSpec inst.G) (PubLoRSpec inst.G inst.G (inst.G × inst.G)) Bool) :
+    letI := inst.grp.toFiniteCyclicGroup
+    unsignedAdvantage (evalGroupOp inst.G) ((ddhTightZeroMemParamCombined inst.toHandle).applyToAdversary D)
+      (ddhRealOracle inst.G) (ddhIdealOracle inst.G) =
+    unsignedAdvantage (evalGroupOp inst.G) ((ddhTightParamCombined inst.toHandle).applyToAdversary D)
+      (ddhRealOracle inst.G) (ddhIdealOracle inst.G) := by
+  letI := inst.grp.toFiniteCyclicGroup
+  have hbranch : ∀ b : Bool,
+      signedAdvantage (evalGroupOp inst.G) ((ddhTightZeroMemParamRed inst.toHandle b).applyToAdversary D)
+        (ddhRealOracle inst.G) (ddhIdealOracle inst.G) =
+      signedAdvantage (evalGroupOp inst.G) ((ddhTightParamRed inst.toHandle b).applyToAdversary D)
+        (ddhRealOracle inst.G) (ddhIdealOracle inst.G) := by
+    intro b
+    rw [← signedAdvantage_reduction, ← signedAdvantage_reduction]
+    unfold signedAdvantage
+    have hR : Dist.probBool (AdversaryComp.run (evalGroupOp inst.G) D
+          ((ddhTightZeroMemParamRed inst.toHandle b).apply (evalGroupOp inst.G) (ddhRealOracle inst.G))) =
+        Dist.probBool (AdversaryComp.run (evalGroupOp inst.G) D
+          ((ddhTightParamRed inst.toHandle b).apply (evalGroupOp inst.G) (ddhRealOracle inst.G))) :=
+      obsEq_probBool_eq (ddhTightZeroMemParamRed_obsEq_cached inst b (ddhRealOracle inst.G).initialState)
+        (evalGroupOp inst.G) D
+    have hI : Dist.probBool (AdversaryComp.run (evalGroupOp inst.G) D
+          ((ddhTightZeroMemParamRed inst.toHandle b).apply (evalGroupOp inst.G) (ddhIdealOracle inst.G))) =
+        Dist.probBool (AdversaryComp.run (evalGroupOp inst.G) D
+          ((ddhTightParamRed inst.toHandle b).apply (evalGroupOp inst.G) (ddhIdealOracle inst.G))) :=
+      obsEq_probBool_eq (ddhTightZeroMemParamRed_obsEq_cached inst b (ddhIdealOracle inst.G).initialState)
+        (evalGroupOp inst.G) D
+    rw [hR, hI]
+  have hL := signedAdvantage_reductionFamily_combine (evalGroupOp inst.G)
+    (ddhTightZeroMemParamFamily inst.toHandle) (Nat.zero_lt_succ 1) D
+    (ddhRealOracle inst.G) (ddhIdealOracle inst.G)
+  have hR := signedAdvantage_reductionFamily_combine (evalGroupOp inst.G)
+    (ddhTightParamFamily inst.toHandle) (Nat.zero_lt_succ 1) D
+    (ddhRealOracle inst.G) (ddhIdealOracle inst.G)
+  have hSum :
+      sumRat ((List.finRange (ddhTightZeroMemParamFamily inst.toHandle).weight).map fun idx =>
+        signedAdvantage (evalGroupOp inst.G) (((ddhTightZeroMemParamFamily inst.toHandle).select idx).applyToAdversary D)
+          (ddhRealOracle inst.G) (ddhIdealOracle inst.G)) =
+      sumRat ((List.finRange (ddhTightParamFamily inst.toHandle).weight).map fun idx =>
+        signedAdvantage (evalGroupOp inst.G) (((ddhTightParamFamily inst.toHandle).select idx).applyToAdversary D)
+          (ddhRealOracle inst.G) (ddhIdealOracle inst.G)) := by
+    dsimp only [ddhTightZeroMemParamFamily, ddhTightParamFamily, ReductionFamily.weight,
+      ReductionFamily.select]
+    simp only [List.finRange_succ, List.finRange_zero, List.map_cons, List.map_nil,
+      sumRat_cons, sumRat_nil, Fin.val_zero, Fin.val_succ, Nat.zero_lt_one,
+      ↓reduceDIte, Nat.lt_irrefl, signedAdvantage_oriented_false, signedAdvantage_oriented_true]
+    rw [hbranch false, hbranch true]
+  have hW : (2 : Rat) * signedAdvantage (evalGroupOp inst.G) ((ddhTightZeroMemParamCombined inst.toHandle).applyToAdversary D)
+        (ddhRealOracle inst.G) (ddhIdealOracle inst.G) =
+      (2 : Rat) * signedAdvantage (evalGroupOp inst.G) ((ddhTightParamCombined inst.toHandle).applyToAdversary D)
+        (ddhRealOracle inst.G) (ddhIdealOracle inst.G) := by
+    dsimp only [ddhTightZeroMemParamCombined, ddhTightParamCombined]
+    change ((ddhTightZeroMemParamFamily inst.toHandle).weight : Rat) * _ =
+      ((ddhTightParamFamily inst.toHandle).weight : Rat) * _
+    rw [hL, hR, hSum]
+  unfold unsignedAdvantage
+  have hs : signedAdvantage (evalGroupOp inst.G) ((ddhTightZeroMemParamCombined inst.toHandle).applyToAdversary D)
+        (ddhRealOracle inst.G) (ddhIdealOracle inst.G) =
+      signedAdvantage (evalGroupOp inst.G) ((ddhTightParamCombined inst.toHandle).applyToAdversary D)
+        (ddhRealOracle inst.G) (ddhIdealOracle inst.G) := by grind
+  rw [hs]
+
+private theorem ddhTightZeroMemParam_initCost_sound (ctx : GroupHandle) :
+    ∀ idx : Fin (ddhTightZeroMemParamFamily ctx).weight,
+      AdversaryCostLe (groupATCostModel ctx.G) ⟨0, 0⟩
+        ((ddhTightZeroMemParamFamily ctx).select idx).red.initialState := by
+  have h1 : ∀ b : Bool,
+      AdversaryCostLe (groupATCostModel ctx.G) ⟨0, 0⟩ (ddhTightZeroMemParamRed ctx b).initialState :=
+    fun _ => AdversaryCostLe.pure ()
+  exact reductionFamily_append_initCost
+    (reductionFamily_single_initCost (h1 false))
+    (reductionFamily_single_initCost (h1 true))
+
+private theorem ddhTightZeroMemParam_stepCost_sound (ctx : GroupHandle) :
+    ∀ (idx : Fin (ddhTightZeroMemParamFamily ctx).weight) q₂,
+      ReductionCostLe (groupATCostModel ctx.G) ⟨145, 267⟩
+        (((ddhTightZeroMemParamFamily ctx).select idx).red.queries q₂) := by
+  have h1 : ∀ (b : Bool) q₂,
+      ReductionCostLe (groupATCostModel ctx.G) ⟨145, 267⟩ ((ddhTightZeroMemParamRed ctx b).queries q₂) := by
+    intro b q₂
+    cases q₂ with
+    | inl u =>
+      dsimp only [ddhTightZeroMemParamRed]
+      refine ReductionCostLe.mono
+        (ReductionCostLe.bind (reductionCostLe_query ()) fun _ => ReductionCostLe.pure _) ?_
+      dsimp only [ResourceAlgebra.le, ResourceAlgebra.seq, ResourceAlgebra.zero, groupATCostModel]
+      exact ⟨by omega, by omega⟩
+    | inr p =>
+      dsimp only [ddhTightZeroMemParamRed, ReductionComp.groupPow, ReductionComp.groupMul]
+      refine ReductionCostLe.mono
+        (ReductionCostLe.bind (reductionCostLe_query ()) fun st =>
+         ReductionCostLe.bind (reductionCostLe_sampleFin ctx.order ctx.orderPos) fun u =>
+         ReductionCostLe.bind (reductionCostLe_sampleFin ctx.order ctx.orderPos) fun v =>
+         ReductionCostLe.bind (reductionCostLe_op (GroupOpIdx.pow st.2.1 u.val)) fun p₁ =>
+         ReductionCostLe.bind (reductionCostLe_op (GroupOpIdx.pow ctx.gen v.val)) fun p₂ =>
+         ReductionCostLe.bind (reductionCostLe_op (GroupOpIdx.mul p₁ p₂)) fun c₁ =>
+         ReductionCostLe.bind (reductionCostLe_op (GroupOpIdx.pow st.2.2 u.val)) fun p₃ =>
+         ReductionCostLe.bind (reductionCostLe_op (GroupOpIdx.pow st.1 v.val)) fun p₄ =>
+         ReductionCostLe.bind (reductionCostLe_op (GroupOpIdx.mul p₃ p₄)) fun prod =>
+         ReductionCostLe.bind (reductionCostLe_op (GroupOpIdx.mul (if b then p.2 else p.1) prod)) fun c₂ =>
+         ReductionCostLe.pure (c₁, c₂)) ?_
+      dsimp only [ResourceAlgebra.le, ResourceAlgebra.seq, ResourceAlgebra.zero, groupATCostModel]
+      exact ⟨by omega, by omega⟩
+  exact reductionFamily_append_stepCost
+    (reductionFamily_single_stepCost (h1 false))
+    (reductionFamily_single_stepCost (h1 true))
+
+/-! ### 4C. Peak-Memory Certificates (`PeakStateLe`) for All Three Reductions -/
+
+/-- Helper: any `ReductionComp` that never calls `.setState` preserves `Inv := fun _ => True`
+at constant `peak` memory. -/
+private theorem reductionStateSafe_of_noSet {OpI O_I S α : Type} {Op : OracleSpec OpI} {O : OracleSpec O_I}
+    {mem : S → Nat} {peak : Nat} (hmem : ∀ s, mem s ≤ peak) :
+    ∀ (c : ReductionComp Op O S α) (s : S), ReductionStateSafe mem (fun _ => True) peak c s := by
+  intro c s
+  induction c generalizing s with
+  | pure a => exact .pure a trivial
+  | call i k ih =>
+    cases i with
+    | oracle q => exact .oracle q k (fun r => ih r s)
+    | rand rd  => exact .rand rd k (fun x => ih x s)
+    | op p     => exact .op p k (fun y => ih y s)
+    | getState => exact .getState k (ih s s)
+    | setState s' => exact .setState s' k (hmem s') (ih () s')
+
+/-- Helper: any `AdversaryComp` trivially satisfies `AdversaryOutputPred (fun _ => True)`. -/
+private theorem adversaryOutputPred_true {OpI O_I α : Type} {Op : OracleSpec OpI} {O : OracleSpec O_I} :
+    ∀ (c : AdversaryComp Op O α), AdversaryOutputPred (fun _ => True) c := by
+  intro c
+  induction c with
+  | pure a => exact .pure trivial
+  | call i k ih => exact .call i k ih
+
+/-- Constant-footprint `PeakStateLe` certificate whenever `∀ s, mem s ≤ peak`. -/
+private def peakStateLe_of_constBound {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
+    {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
+    (r : OracleReduction Op O₁ O₂) (mem : r.stateType → Nat) (peak : Nat)
+    (hmem : ∀ s, mem s ≤ peak) :
+    r.PeakStateLe mem peak where
+  Inv _         := True
+  inv_mem s _   := hmem s
+  init_inv      := adversaryOutputPred_true r.initialState
+  step_safe q s _ := reductionStateSafe_of_noSet hmem (r.queries q) s
+
+/-- **Verified Scheme Submission 1**: `ElGamal + Hybrid (2q)` (`schemeOpCost = ⟨68, 130⟩`,
+`bandwidth = 2`, `weight = 2q`, `δ = 0`, `stepCost = ⟨73, 135⟩`, `peakMem = 1` word). -/
+def elGamalHybridSchemeSubmission (q : Nat) (hq : 0 < q) :
+    ParametricSchemeSubmission (ddhPubEncSchemeChallenge q) where
+  name             := "ElGamal + Hybrid (2q)"
+  scheme           := elGamalParamScheme
+  correct inst     := by
+    letI := inst.grp.toFiniteCyclicGroup
+    exact elGamal_correct inst.G
+  schemeOpCost     := ⟨70, 132⟩
+  schemeCost_sound := elGamalParamScheme_cost_sound
+  bandwidth        := 2
+  bandwidth_eq _   := rfl
+  family ctx       := ddhHybridParamFamily ctx q
+  weight           := 2 * q
+  weightPos        := Nat.mul_pos (Nat.zero_lt_succ 1) hq
+  weight_eq ctx    := ddhHybridParamFamily_weight ctx q
+  statLoss _       := 0
+  statLossNonneg _ := by grind
+  soundness inst D hD :=
+    (elGamalHybridParamSubmission q hq).soundness inst D hD
+  initCost         := ⟨0, 0⟩
+  stepCost         := ⟨73, 135⟩
+  initCost_sound   := ddhHybridParam_initCost_sound q
+  stepCost_sound   := ddhHybridParam_stepCost_sound q
+  stateMem _ _ _   := 1
+  peakMem          := 1
+  peakMem_sound ctx idx :=
+    ⟨fun _ => 1, Nat.le_refl 1,
+      ⟨(peakStateLe_of_constBound ((ddhHybridParamFamily ctx q).select idx).red
+        (fun _ => 1) 1 (fun _ => Nat.le_refl 1)).toBounded⟩⟩
+
+/-- **Verified Scheme Submission 2**: `ElGamal + Tight RSR (cached)` (`schemeOpCost = ⟨68, 130⟩`,
+`bandwidth = 2`, `weight = 2`, `δ = 1/|G|`, `initCost = ⟨1, 1⟩`, `stepCost = ⟨145, 267⟩`,
+`peakMem = 3` words for caching `(g^a, g^b, g^z) : G × G × G`). -/
+def elGamalTightCachedSchemeSubmission (q : Nat) :
+    ParametricSchemeSubmission (ddhPubEncSchemeChallenge q) where
+  name             := "ElGamal + Tight RSR (cached)"
+  scheme           := elGamalParamScheme
+  correct inst     := by
+    letI := inst.grp.toFiniteCyclicGroup
+    exact elGamal_correct inst.G
+  schemeOpCost     := ⟨70, 132⟩
+  schemeCost_sound := elGamalParamScheme_cost_sound
+  bandwidth        := 2
+  bandwidth_eq _   := rfl
+  family ctx       := ddhTightParamFamily ctx
+  weight           := 2
+  weightPos        := Nat.zero_lt_succ 1
+  weight_eq _      := rfl
+  statLoss inst    := (1 : Rat) / (inst.grp.order : Rat)
+  statLossNonneg inst := rat_div_nonneg (by grind) (rat_natCast_nonneg inst.grp.order)
+  soundness inst D hD :=
+    (elGamalTightParamSubmission q).soundness inst D hD
+  initCost         := ⟨1, 1⟩
+  stepCost         := ⟨145, 267⟩
+  initCost_sound   := ddhTightParam_initCost_sound
+  stepCost_sound   := ddhTightParam_stepCost_sound
+  stateMem _ _ _   := 3
+  peakMem          := 3
+  peakMem_sound ctx idx :=
+    ⟨fun _ => 3, Nat.le_refl 3,
+      ⟨(peakStateLe_of_constBound ((ddhTightParamFamily ctx).select idx).red
+        (fun _ => 3) 3 (fun _ => Nat.le_refl 3)).toBounded⟩⟩
+
+/-- **Verified Scheme Submission 3**: `ElGamal + Tight RSR (0-mem)` (`schemeOpCost = ⟨68, 130⟩`,
+`bandwidth = 2`, `weight = 2`, `δ = 1/|G|`, `initCost = ⟨0, 0⟩`, `stepCost = ⟨145, 267⟩`,
+`peakMem = 0` words!). Strictly Pareto-dominates `ElGamal + Tight RSR (cached)`! -/
+def elGamalTightZeroMemSchemeSubmission (q : Nat) :
+    ParametricSchemeSubmission (ddhPubEncSchemeChallenge q) where
+  name             := "ElGamal + Tight RSR (0-mem)"
+  scheme           := elGamalParamScheme
+  correct inst     := by
+    letI := inst.grp.toFiniteCyclicGroup
+    exact elGamal_correct inst.G
+  schemeOpCost     := ⟨70, 132⟩
+  schemeCost_sound := elGamalParamScheme_cost_sound
+  bandwidth        := 2
+  bandwidth_eq _   := rfl
+  family ctx       := ddhTightZeroMemParamFamily ctx
+  weight           := 2
+  weightPos        := Nat.zero_lt_succ 1
+  weight_eq _      := rfl
+  statLoss inst    := (1 : Rat) / (inst.grp.order : Rat)
+  statLossNonneg inst := rat_div_nonneg (by grind) (rat_natCast_nonneg inst.grp.order)
+  soundness inst D hD := by
+    letI := inst.grp.toFiniteCyclicGroup
+    have hcached := (elGamalTightParamSubmission q).soundness inst D hD
+    have heq := ddhTightZeroMemParam_unsignedAdvantage_eq inst D
+    dsimp only [ddhPubEncSchemeChallenge, elGamalParamChallenge, IndCpaPub, DecisionalDH] at hcached ⊢
+    change unsignedAdvantage (evalGroupOp inst.G) D _ _ ≤
+      (2 : Rat) * unsignedAdvantage (evalGroupOp inst.G)
+        ((ddhTightZeroMemParamCombined inst.toHandle).applyToAdversary D) _ _ +
+      (1 : Rat) / (inst.grp.order : Rat)
+    rw [heq]
+    exact hcached
+  initCost         := ⟨0, 0⟩
+  stepCost         := ⟨145, 267⟩
+  initCost_sound   := ddhTightZeroMemParam_initCost_sound
+  stepCost_sound   := ddhTightZeroMemParam_stepCost_sound
+  stateMem _ _ _   := 0
+  peakMem          := 0
+  peakMem_sound ctx idx :=
+    ⟨fun _ => 0, Nat.le_refl 0,
+      ⟨(peakStateLe_of_constBound ((ddhTightZeroMemParamFamily ctx).select idx).red
+        (fun _ => 0) 0 (fun _ => Nat.le_refl 0)).toBounded⟩⟩
+
+/-- **Leaderboard Theorem 3 (Machine-Checked Strict Memory Dominance + 2-Point Pareto Frontier)**:
+for EVERY concrete `inst : PrimeGroupInst` and EVERY `q ≥ 2`, on the 3-submission
+`ddhPubEncSchemeChallenge q` leaderboard:
+1. `ElGamal + Tight RSR (0-mem)` **strictly Pareto-dominates** `ElGamal + Tight RSR (cached)`
+   (saving 3 words of persistent state memory and `⟨25, 1⟩` memory-aware `AT` overhead!),
+2. `ElGamal + Hybrid (2q)` and `ElGamal + Tight RSR (0-mem)` are mutually non-dominating,
+3. The 6-axis Pareto frontier is **exactly** `{ElGamal + Hybrid (2q), ElGamal + Tight RSR (0-mem)}`,
+   with `ElGamal + Tight RSR (cached)` eliminated! -/
+theorem ddhSchemeLeaderboard_pareto_and_dominance (inst : PrimeGroupInst) (q : Nat) (hq : 2 ≤ q) :
+    let mHybrid  := (elGamalHybridSchemeSubmission q (by omega)).metrics inst
+    let mCached  := (elGamalTightCachedSchemeSubmission q).metrics inst
+    let mZeroMem := (elGamalTightZeroMemSchemeSubmission q).metrics inst
+    let board    := [mHybrid, mCached, mZeroMem]
+    mZeroMem.dominates mCached = true ∧
+    mHybrid.dominates mZeroMem = false ∧
+    mZeroMem.dominates mHybrid = false ∧
+    mHybrid.isParetoOptimal board = true ∧
+    mCached.isParetoOptimal board = false ∧
+    mZeroMem.isParetoOptimal board = true := by
+  intro mHybrid mCached mZeroMem board
+  have hStPos : (0 : Rat) < (1 : Rat) / (inst.grp.order : Rat) := by
+    have hordPos : (0 : Rat) < (inst.grp.order : Rat) := by
+      have hne := rat_natCast_ne_zero inst.grp.order_pos
+      have hnn := rat_natCast_nonneg inst.grp.order
+      grind
+    rw [Rat.div_def]
+    have hinv : (0 : Rat) < ((inst.grp.order : Rat))⁻¹ := by
+      have hnn := rat_inv_nonneg (Rat.le_of_lt hordPos)
+      have hne0 : ((inst.grp.order : Rat))⁻¹ ≠ 0 := by
+        intro hz
+        have h1 : (inst.grp.order : Rat) * ((inst.grp.order : Rat))⁻¹ = 1 :=
+          Rat.mul_inv_cancel _ (by grind)
+        rw [hz] at h1; grind
+      grind
+    exact Rat.mul_pos (by grind) hinv
+  have hDomZC : mZeroMem.dominates mCached = true := by
+    unfold SchemeSubmissionMetrics.dominates
+    dsimp only [mZeroMem, mCached, ParametricSchemeSubmission.metrics,
+      elGamalTightZeroMemSchemeSubmission, elGamalTightCachedSchemeSubmission,
+      ddhPubEncSchemeChallenge, ATCost.withMemory]
+    simp; omega
+  have hNotHZ : mHybrid.dominates mZeroMem = false := by
+    unfold SchemeSubmissionMetrics.dominates
+    dsimp only [mHybrid, mZeroMem, ParametricSchemeSubmission.metrics,
+      elGamalHybridSchemeSubmission, elGamalTightZeroMemSchemeSubmission]
+    have hnw : ¬ (2 * q ≤ 2) := by omega
+    simp [hnw]
+  have hNotHC : mHybrid.dominates mCached = false := by
+    unfold SchemeSubmissionMetrics.dominates
+    dsimp only [mHybrid, mCached, ParametricSchemeSubmission.metrics,
+      elGamalHybridSchemeSubmission, elGamalTightCachedSchemeSubmission]
+    have hnw : ¬ (2 * q ≤ 2) := by omega
+    simp [hnw]
+  have hNotZH : mZeroMem.dominates mHybrid = false := by
+    unfold SchemeSubmissionMetrics.dominates
+    dsimp only [mZeroMem, mHybrid, ParametricSchemeSubmission.metrics,
+      elGamalTightZeroMemSchemeSubmission, elGamalHybridSchemeSubmission]
+    have hns : ¬ ((1 : Rat) / (inst.grp.order : Rat) ≤ 0) := by grind
+    simp [hns]
+  have hNotCH : mCached.dominates mHybrid = false := by
+    unfold SchemeSubmissionMetrics.dominates
+    dsimp only [mCached, mHybrid, ParametricSchemeSubmission.metrics,
+      elGamalTightCachedSchemeSubmission, elGamalHybridSchemeSubmission]
+    have hns : ¬ ((1 : Rat) / (inst.grp.order : Rat) ≤ 0) := by grind
+    simp [hns]
+  have hNotCZ : mCached.dominates mZeroMem = false := by
+    unfold SchemeSubmissionMetrics.dominates
+    dsimp only [mCached, mZeroMem, ParametricSchemeSubmission.metrics,
+      elGamalTightCachedSchemeSubmission, elGamalTightZeroMemSchemeSubmission]
+    have hnm : ¬ (3 ≤ 0) := by omega
+    simp [hnm]
+  have hRefl : ∀ m : SchemeSubmissionMetrics, m.dominates m = false := fun m => by
+    unfold SchemeSubmissionMetrics.dominates
+    simp [Nat.lt_irrefl, Rat.lt_irrefl]
+  refine ⟨hDomZC, hNotHZ, hNotZH, ?_, ?_, ?_⟩
+  · simp [SchemeSubmissionMetrics.isParetoOptimal, board, hRefl, hNotCH, hNotZH]
+  · simp [SchemeSubmissionMetrics.isParetoOptimal, board, hDomZC]
+  · simp [SchemeSubmissionMetrics.isParetoOptimal, board, hRefl, hNotHZ, hNotCZ]
 
 end ConstructiveCrypto
