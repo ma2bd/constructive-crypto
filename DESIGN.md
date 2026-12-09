@@ -579,4 +579,21 @@ ConstructiveCrypto/
 | **M2: Calculus, Soundness & Tactics** | `IndProof`, `WinProof`, `UntilBad`, `compile`, `computationalSoundness`, `substAssumption`, `game_hopping` + `by_abstraction` tactics | Automated soundness & disjunction corollaries; `StdGen` `#eval` smoke tests |
 | **M3: Core Hopscotch Parity Suite** | BitVec & Group simprocs, lazy-cache RF library | 1. Length-tripling PRG<br>2. Double SymEnc (`OTUC`)<br>3. `IND-CPA-Rand` → `IND-CPA`<br>4. ElGamal `OTUC-Pub` from `DDH`<br>5. `OTUC-Pub` → `OneTimeSecrecy` → `IND-CPA-Pub` (**composed end-to-end from DDH!**)<br>6. `Encrypt-then-MAC` `IND-CCA` (both 2-oracle and native `WinGame` EUF-CMA) |
 | **M4: Non-Constant Hybrids** | `familyUniform` $O(1)$ indexing + lazy batch-pair caching | 7. **GGM PRF from PRG** (non-constant depth $\kappa$, $O(1)$ hybrid index selection, `#audit_constructive` clean) |
-| **M5: Cost Models & B.4/B.6/B.7 Showcases** | `ResourceAlgebra` (Query, Rand, RAM, AT), `CostBounds`, `ConstructivityB4` | 8. **Hash-then-PRF MAC** ($E_k \circ H$, B.7 flagship): EUF-CMA from PRF ($E_k$) + fixed-hash CR ($H$) via `untilBad`<br>9. **PRF/PRP switching or birthday statistical hop (B.6):** explicit $\delta = q^2 / 2^{\ell+1}$ + AT/query cost theorem<br>10. **B.4 Printer Lifting** applied to ElGamal & $E_k \circ H$ |
+| **M5: Cost Models & B.4/B.6/B.7 Showcases** | `ResourceAlgebra` (Query, Rand, RAM, AT), `CostBounds`, `ConstructivityB4` | 8. **Hash-then-PRF MAC** ($E_k \circ H$, B.7 flagship): EUF-CMA from PRF ($E_k$) + fixed-hash CR ($H$) via `untilBad`<br>9. **Statistical hop & Cost Composition (B.6):** explicit `StatisticalCoupling` + `ATCost` / `RAMCost` composition theorems<br>10. **B.4 Printer Lifting** applied to ElGamal & Encrypt-then-MAC |
+
+---
+
+## 9. Implemented Realization Notes (Pure Lean 4.36)
+
+All five milestones (M1–M5) are implemented, verified with zero `sorry` and zero warnings (`weak.warningAsError := true`), and documented in the live Verso manual under `doc/`. Two refinements made the implementation even cleaner than the initial blueprint:
+
+1. **Zero Mathlib (`Dist α` over `Rat` + Computable `FiniteCyclicGroup`):** Instead of pulling in Mathlib's `PMF`, `ENNReal`, `ℝ`, and `Group`, Layer 2 uses an exact finite discrete rational distribution type `Dist α` built directly on Lean 4 core's `Rat` (`ConstructiveCrypto/Comp/Dist.lean`), paired with a lightweight computable `FiniteCyclicGroup` class (plus concrete `AddCyclicGroup n` for runtime testing). This yields fast builds, exact rational advantage arithmetic, and zero external dependencies.
+2. **Exact Constructivity Boundary (`Audit.lean`):** Because Lean 4 core's `Rat.add` / `Rat.mul` use `Classical.choice` internally for `coprime` proofs in `Init.Data.Rat.Basic`, semantic `Dist` expressions mention `Classical.choice` while every executable program and reduction (`Comp.*`, `AdvComp.exec`, syntactic `OracleReduction.*`, `OrientedReduction.*`, `WinReduction.*`, `RedFamily.*`, `WinRedFamily.*`, and every standalone `*_red` reduction) is verified by both `#audit_constructive` and `lake env lean Audit.lean` to depend on **zero `Classical.choice`**.
+3. **Actual Module Layout:**
+   - `ConstructiveCrypto/Comp/{ENat,Dist,Comp,Rand,OracleImpl,Reduction,RedFamily}.lean`
+   - `ConstructiveCrypto/Semantics/{Game,ObsClose,UntilBad}.lean`
+   - `ConstructiveCrypto/Calculus/{Assumptions,ProofTree,Compile,Soundness}.lean`
+   - `ConstructiveCrypto/Cost/{ResourceAlgebra,ConstructivityB4}.lean`
+   - `ConstructiveCrypto/Tactic/GameHopping.lean` & `Audit.lean`
+   - `ConstructiveCrypto/Examples/{Defs,Proofs,Showcases}/` & `Main.lean` (runtime `AdvComp.exec` + `StdGen` smoke tests)
+   - `doc/` (standalone Verso manual using `ma2bd/verso` @ `mb/keyboard-page-navigation-v4.36.0`)

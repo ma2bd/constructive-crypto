@@ -25,10 +25,15 @@ namespace ConstructiveCrypto
 - `costB : Nat` bounds `B`'s printing cost.
 - `advBound : α → Prop` specifies the resource limit obeyed by every printed attack `A`. -/
 structure Printer (α : Type) : Type 1 where
+  /-- Probability distribution over printed attack algorithms `a : α`. -/
   dist     : Dist α
+  /-- Upper bound on the printer's description size. -/
   sizeB    : Nat
+  /-- Upper bound on the printer's precomputation / printing cost. -/
   costB    : Nat
+  /-- Resource/query predicate guaranteed for every printed attack in the support of `dist`. -/
   advBound : α → Prop
+  /-- Soundness witness that every attack in the support of `dist` obeys `advBound`. -/
   support_bound : ∀ a, Dist.inSupport a dist → advBound a
 
 namespace Printer

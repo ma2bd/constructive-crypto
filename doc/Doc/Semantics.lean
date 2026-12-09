@@ -1,0 +1,88 @@
+import VersoManual
+import ConstructiveCrypto.Semantics.Game
+import ConstructiveCrypto.Semantics.ObsClose
+import ConstructiveCrypto.Semantics.UntilBad
+
+open Verso.Genre Manual
+open ConstructiveCrypto
+
+set_option pp.rawOnError true
+
+#doc (Manual) "Games, Observational Closeness, and Until-Bad" =>
+
+%%%
+shortTitle := "Semantics & ObsClose"
+%%%
+
+Layer 2 defines cryptographic security games (`IndGame` and `WinGame`), exact signed/unsigned
+distinguishing advantages, quantitative observational closeness (`ObsClose`), deterministic and
+probabilistic state-abstraction lemmas, quantitative statistical couplings, and the Fundamental
+Lemma of Game-Playing (`UntilBadSpec` / `BadEventCoupling`).
+
+# Indistinguishability and Winning Games (`ConstructiveCrypto/Semantics/Game.lean`)
+
+`IndGame O` pairs a left and right `OracleImpl O`; `WinGame O Out` pairs an `OracleImpl O` with a
+decidable winning predicate `win : Out → impl.stateType → Bool` (capturing EUF-CMA, collision
+resistance of fixed unkeyed hashes, and general search games).
+
+{docstring IndGame}
+
+{docstring WinGame}
+
+{docstring advSigned}
+
+{docstring advUnsigned}
+
+{docstring advWin}
+
+{docstring redFamilyWeightedAdv}
+
+{docstring winRedFamilyWeightedAdv}
+
+# Quantitative Closeness & Abstractions (`ConstructiveCrypto/Semantics/ObsClose.lean`)
+
+`ObsClose o₁ o₂ q_b δ` asserts that every `q_b`-query distinguisher has unsigned advantage at most
+`δ` between `o₁` and `o₂`. Observational equivalence (`ObsEq`, `ObsEqBounded`) is the special case
+`δ = 0`. Three proof techniques establish `ObsClose`:
+
+* Deterministic state abstraction (`CorrectAbstraction` → `obsEq_of_correctAbstraction`),
+* Probabilistic state abstraction (`CorrectAbstractionBind` → `obsEq_of_correctAbstractionBind`),
+* Query-bounded state abstraction (`CorrectAbstractionB` → `obsEqBounded_of_correctAbstractionB`),
+* Quantitative statistical coupling (`StatisticalCoupling` → `obsClose_of_statisticalCoupling`).
+
+{docstring ObsClose}
+
+{docstring ObsEqBounded}
+
+{docstring ObsEq}
+
+{docstring CorrectAbstraction}
+
+{docstring obsEq_of_correctAbstraction}
+
+{docstring CorrectAbstractionBind}
+
+{docstring obsEq_of_correctAbstractionBind}
+
+{docstring CorrectAbstractionB}
+
+{docstring obsEqBounded_of_correctAbstractionB}
+
+{docstring StatisticalCoupling}
+
+{docstring obsClose_of_statisticalCoupling}
+
+# Identical-Until-Bad & Fundamental Lemma (`ConstructiveCrypto/Semantics/UntilBad.lean`)
+
+When two games agree identically until a bad event triggers (as in Encrypt-then-MAC IND-CCA where
+the decryption oracle rejects forged ciphertexts unless the adversary breaks MAC unforgeability),
+`BadEventCoupling` proves the Fundamental Lemma of Game-Playing (`BadEventCoupling.fundamental`) and
+packages it as an `UntilBadSpec` ready for `IndProof.untilBad`!
+
+{docstring UntilBadSpec}
+
+{docstring BadEventCoupling}
+
+{docstring BadEventCoupling.fundamental}
+
+{docstring untilBadSpec_of_coupling}

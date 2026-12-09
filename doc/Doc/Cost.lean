@@ -1,0 +1,74 @@
+import VersoManual
+import ConstructiveCrypto.Cost.ResourceAlgebra
+import ConstructiveCrypto.Cost.ConstructivityB4
+
+open Verso.Genre Manual
+open ConstructiveCrypto
+
+set_option pp.rawOnError true
+
+#doc (Manual) "Cost Models (B.6) and Printer Lifting (B.4)" =>
+
+%%%
+shortTitle := "Cost & B.4 Lifting"
+%%%
+
+Layer 4 directly mechanizes Appendices B.6 and B.4 of Bernstein–Lange (2012/318):
+* *Pluggable Cost Algebras (B.6)*: instead of hard-coding polynomial time or a single RAM model,
+  every cost proof is parameterized by an arbitrary ordered monoid `ResourceAlgebra R` (instantiated
+  for query counts `Nat`, `RAMCost`, and Bernstein–Lange's `ATCost` = area × time).
+* *Printer Lifting (B.4)*: any single-adversary reduction proof lifts automatically—without
+  repeating the proof—to randomized adversary *printers* `Printer α` (capturing probabilistic
+  precomputation / algorithm generators), yielding both expected-unsigned and overall advantage
+  bounds (`b4_lift_ind_expected_unsigned` and `b4_lift_ind_overall`).
+
+# Resource Algebras & Cost Composition (`ConstructiveCrypto/Cost/ResourceAlgebra.lean`)
+
+`ResourceAlgebra R` axiomatizes sequential composition (`seq`), unit cost (`zero`), and a preorder
+(`le`) respecting monotonicity. `CostModel OpI O_I R` assigns costs to oracle calls, randomness
+draws, primitive operations, and state reads/writes. `AdvCostLe` and `RedCostLe` inductively bound
+worst-case resource consumption across every execution path, and `oracleReduction_costBound` /
+`redFamily_combine_costBound` compose costs automatically across reductions and multi-branch
+families.
+
+{docstring ResourceAlgebra}
+
+{docstring RAMCost}
+
+{docstring ATCost}
+
+{docstring ATCost.product}
+
+{docstring ATCost.product_mono}
+
+{docstring CostModel}
+
+{docstring AdvCostLe}
+
+{docstring RedCostLe}
+
+{docstring oracleReduction_costBound}
+
+{docstring redFamily_combine_costBound}
+
+# Bernstein–Lange Appendix B.4: Printer Lifting (`ConstructiveCrypto/Cost/ConstructivityB4.lean`)
+
+In Bernstein–Lange Appendix B.4, an attack is a randomized *printer* `B : Printer (AdvComp Op O Bool)`
+that draws a distribution over concrete adversaries (modeling precomputation, random choices, or
+non-uniform hints produced by an explicit generator). Given any compiled reduction `R`, applying
+`Printer.mapReduction B R` yields a printer for the underlying assumption with zero loss of
+constructivity!
+
+{docstring Printer}
+
+{docstring Printer.mapReduction}
+
+{docstring b4ExpectedUnsignedAdv}
+
+{docstring b4OverallAdv}
+
+{docstring b4WinProb}
+
+{docstring b4_lift_ind_expected_unsigned}
+
+{docstring b4_lift_ind_overall}

@@ -17,16 +17,22 @@ namespace ConstructiveCrypto
 /-- Computable indexed family of oriented indistinguishability reductions targeting `O₁`. -/
 inductive RedFamily {OpI : Type} (Op : OracleSpec OpI) :
     {I₁ I₂ : Type} → OracleSpec I₁ → OracleSpec I₂ → Type 1 where
+  /-- Empty family (weight `0`). -/
   | empty {I₁ I₂ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} :
       RedFamily Op O₁ O₂
+  /-- Singleton family wrapping one `OrientedReduction` (weight `1`). -/
   | single {I₁ I₂ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
       (r : OrientedReduction Op O₁ O₂) : RedFamily Op O₁ O₂
+  /-- Disjoint concatenation of two families (weight `f₁.weight + f₂.weight`). -/
   | append {I₁ I₂ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
       (f₁ f₂ : RedFamily Op O₁ O₂) : RedFamily Op O₁ O₂
+  /-- Indexed family over `Fin n` (for arbitrary-depth hybrid arguments). -/
   | family {I₁ I₂ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
       (n : Nat) (f : Fin n → RedFamily Op O₁ O₂) : RedFamily Op O₁ O₂
+  /-- Negate the output orientation bit of every reduction in `f`. -/
   | flip {I₁ I₂ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
       (f : RedFamily Op O₁ O₂) : RedFamily Op O₁ O₂
+  /-- Pre-compose every reduction in `inner` with an outer `OracleReduction`. -/
   | rcomp {I₁ I₂ I₃ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {O₃ : OracleSpec I₃}
       (outer : OracleReduction Op O₂ O₃) (inner : RedFamily Op O₁ O₂) : RedFamily Op O₁ O₃
 
@@ -306,14 +312,19 @@ end RedFamily
 /-- Computable indexed family of `WinReduction`s targeting a winning game `(O₁, Out₁)`. -/
 inductive WinRedFamily {OpI : Type} (Op : OracleSpec OpI) :
     {I₁ I₂ : Type} → OracleSpec I₁ → OracleSpec I₂ → Type → Type → Type 1 where
+  /-- Empty winning-reduction family (weight `0`). -/
   | empty {I₁ I₂ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {Out₁ Out₂ : Type} :
       WinRedFamily Op O₁ O₂ Out₁ Out₂
+  /-- Singleton family wrapping one `WinReduction` (weight `1`). -/
   | single {I₁ I₂ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {Out₁ Out₂ : Type}
       (r : WinReduction Op O₁ O₂ Out₁ Out₂) : WinRedFamily Op O₁ O₂ Out₁ Out₂
+  /-- Disjoint concatenation of two winning-reduction families. -/
   | append {I₁ I₂ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {Out₁ Out₂ : Type}
       (f₁ f₂ : WinRedFamily Op O₁ O₂ Out₁ Out₂) : WinRedFamily Op O₁ O₂ Out₁ Out₂
+  /-- Indexed family over `Fin n` (for hybrid winning-game extractions). -/
   | family {I₁ I₂ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {Out₁ Out₂ : Type}
       (n : Nat) (f : Fin n → WinRedFamily Op O₁ O₂ Out₁ Out₂) : WinRedFamily Op O₁ O₂ Out₁ Out₂
+  /-- Pre-compose every `WinReduction` in `inner` with an outer `OracleReduction`. -/
   | rcomp {I₁ I₂ I₃ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {O₃ : OracleSpec I₃}
       {Out₁ Out₂ : Type}
       (outer : OracleReduction Op O₂ O₃) (inner : WinRedFamily Op O₁ O₂ Out₁ Out₂) :

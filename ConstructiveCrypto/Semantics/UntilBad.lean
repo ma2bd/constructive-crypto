@@ -34,17 +34,27 @@ def UntilBadSpec {OpI I₁ I₂ : Type} {Op : OracleSpec OpI}
 - Meanwhile, the left simulation is coupled with `r_ext` so that `Pr[bad at end] ≤ advWin (r_ext(D)) W`. -/
 structure BadEventCoupling {I : Type} {O : OracleSpec I}
     (o₁ o₂ : OracleImpl O) where
+  /-- Joint coupled state type for both oracles. -/
   jointState : Type
+  /-- Monotone bad-event flag on joint states. -/
   bad        : jointState → Bool
+  /-- Projection from joint state to `o₁.stateType`. -/
   proj₁      : jointState → o₁.stateType
+  /-- Projection from joint state to `o₂.stateType`. -/
   proj₂      : jointState → o₂.stateType
+  /-- Joint initial state distribution. -/
   init       : Dist jointState
+  /-- Left projection of `init` equals `o₁.initialState`. -/
   init_proj₁ : init.map proj₁ = o₁.initialState
+  /-- Right projection of `init` equals `o₂.initialState`. -/
   init_proj₂ : init.map proj₂ = o₂.initialState
+  /-- Every state in the support of `init` starts with `bad = false`. -/
   init_clean : ∀ s, Dist.inSupport s init → bad s = false
   /-- Joint transition producing `(out₁, out₂, nextJointState)`. -/
   step       : (q : I) → jointState → Dist (O q × O q × jointState)
+  /-- Left marginal of `step` equals `o₁.queries q (proj₁ s)`. -/
   step_proj₁ : ∀ q s, (step q s).map (fun t => (t.1, proj₁ t.2.2)) = o₁.queries q (proj₁ s)
+  /-- Right marginal of `step` equals `o₂.queries q (proj₂ s)`. -/
   step_proj₂ : ∀ q s, (step q s).map (fun t => (t.2.1, proj₂ t.2.2)) = o₂.queries q (proj₂ s)
   /-- Monotonicity: once `bad` is `true`, it remains `true`. -/
   bad_mono   : ∀ q s t, bad s = true → Dist.inSupport t (step q s) → bad t.2.2 = true

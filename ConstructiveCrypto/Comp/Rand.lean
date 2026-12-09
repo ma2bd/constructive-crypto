@@ -13,6 +13,7 @@ namespace ConstructiveCrypto
 
 /-- Primitive discrete randomness operations allowed in computable programs. -/
 inductive RandOp : Type where
+  /-- Sample uniformly from `Fin n` (requires `0 < n`). -/
   | uniformFin (n : Nat) (hn : 0 < n) : RandOp
 
 /-- Oracle specification for primitive randomness. -/
@@ -31,11 +32,17 @@ def RandSpec.toStdGen : Comp.QueryImpl RandSpec (StateM StdGen)
 
 /-- Computable uniform sampling interface for finite types (avoids noncomputable `Fintype.equivFin`). -/
 class ComputableSample (α : Type) where
+  /-- Cardinality of the finite type `α`. -/
   card      : Nat
+  /-- Witness that `α` is non-empty (`0 < card`). -/
   card_pos  : 0 < card
+  /-- Decoding bijection from `Fin card` to `α`. -/
   decode    : Fin card → α
+  /-- Encoding bijection from `α` to `Fin card`. -/
   encode    : α → Fin card
+  /-- Left inverse: `encode (decode i) = i`. -/
   left_inv  : ∀ i : Fin card, encode (decode i) = i
+  /-- Right inverse: `decode (encode a) = a`. -/
   right_inv : ∀ a : α, decode (encode a) = a
 
 namespace ComputableSample

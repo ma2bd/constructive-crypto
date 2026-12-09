@@ -9,7 +9,9 @@ namespace ConstructiveCrypto
 
 /-- Extended natural numbers: either a finite bound `ofNat n` or unbounded `top`. -/
 inductive ENat : Type where
+  /-- Finite natural-number bound. -/
   | ofNat (n : Nat) : ENat
+  /-- Unbounded (`∞`). -/
   | top : ENat
   deriving DecidableEq, Repr
 

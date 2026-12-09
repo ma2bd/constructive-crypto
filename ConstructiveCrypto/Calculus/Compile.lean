@@ -19,8 +19,11 @@ game-hopping proof. Contains zero `Prop` fields so that standalone definitions o
 structure IndReductionBundle {OpI IIdx WIdx I : Type} (Op : OracleSpec OpI)
     (IndAs : IndAssumptions IIdx) (WinAs : WinAssumptions WIdx)
     (O : OracleSpec I) : Type 1 where
+  /-- Reduction family compiled for each indistinguishability assumption `j : IIdx`. -/
   indReds  : (j : IIdx) → RedFamily Op (IndAs.assumptions j).O O
+  /-- Winning-reduction family compiled for each winning-game assumption `ℓ : WIdx`. -/
   winReds  : (ℓ : WIdx) → WinRedFamily Op (WinAs.assumptions ℓ).O O (WinAs.assumptions ℓ).Out Bool
+  /-- Accumulated exact rational statistical distance loss across all `obsClose` hops. -/
   statLoss : Rat
 
 namespace IndReductionBundle
@@ -158,8 +161,11 @@ into either a Boolean distinguisher for `IndAs j` or a winning-game solver for `
 structure WinReductionBundle {OpI IIdx WIdx I : Type} (Op : OracleSpec OpI)
     (IndAs : IndAssumptions IIdx) (WinAs : WinAssumptions WIdx)
     (O : OracleSpec I) (Out : Type) : Type 1 where
+  /-- Distinguisher reduction family compiled for each indistinguishability assumption `j : IIdx`. -/
   indReds  : (j : IIdx) → WinRedFamily Op (IndAs.assumptions j).O O Bool Out
+  /-- Winning-reduction family compiled for each winning-game assumption `ℓ : WIdx`. -/
   winReds  : (ℓ : WIdx) → WinRedFamily Op (WinAs.assumptions ℓ).O O (WinAs.assumptions ℓ).Out Out
+  /-- Accumulated exact rational statistical / ideal loss. -/
   statLoss : Rat
 
 /-- Compose a `WinReduction` with an inner `WinReduction`: runs `outer` on `A` to produce

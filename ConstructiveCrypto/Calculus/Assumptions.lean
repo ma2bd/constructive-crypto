@@ -25,18 +25,28 @@ structure SingleWinAssumption : Type 2 where
 
 /-- Finite indexed family of indistinguishability assumptions. -/
 structure IndAssumptions (Idx : Type) : Type 2 where
+  /-- Decidable equality on assumption indices. -/
   [decEq : DecidableEq Idx]
+  /-- Explicit finite list of all assumption indices. -/
   indices : List Idx
+  /-- No duplicate entries in `indices`. -/
   nodup : indices.Nodup
+  /-- Every index `i : Idx` appears in `indices`. -/
   complete : ∀ i : Idx, i ∈ indices
+  /-- Map from each index `i` to its indistinguishability game. -/
   assumptions : Idx → SingleIndAssumption
 
 /-- Finite indexed family of winning-game assumptions. -/
 structure WinAssumptions (Idx : Type) : Type 2 where
+  /-- Decidable equality on winning-assumption indices. -/
   [decEq : DecidableEq Idx]
+  /-- Explicit finite list of all winning-assumption indices. -/
   indices : List Idx
+  /-- No duplicate entries in `indices`. -/
   nodup : indices.Nodup
+  /-- Every index `i : Idx` appears in `indices`. -/
   complete : ∀ i : Idx, i ∈ indices
+  /-- Map from each index `i` to its winning game. -/
   assumptions : Idx → SingleWinAssumption
 
 namespace IndAssumptions

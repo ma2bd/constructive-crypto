@@ -19,18 +19,31 @@ namespace ConstructiveCrypto
 /-- Abstract ordered resource algebra for cost metrics (covers additive query/NAND counts,
 RAM `(Time, Space)`, and Bernstein–Lange `AT (Area, Time)`). -/
 class ResourceAlgebra (R : Type) where
+  /-- Resource partial/preorder relation `x ≤ y`. -/
   le : R → R → Prop
+  /-- Zero resource cost (unit for `seq`). -/
   zero : R
+  /-- Sequential composition of resource costs. -/
   seq : R → R → R
+  /-- Worst-case branching join (upper bound across execution branches). -/
   join : R → R → R
+  /-- Reflexivity of `le`. -/
   le_refl : ∀ x, le x x
+  /-- Transitivity of `le`. -/
   le_trans : ∀ {x y z}, le x y → le y z → le x z
+  /-- Left identity of `zero` for `seq`. -/
   seq_zero_left : ∀ x, seq zero x = x
+  /-- Right identity of `zero` for `seq`. -/
   seq_zero_right : ∀ x, seq x zero = x
+  /-- Associativity of `seq`. -/
   seq_assoc : ∀ x y z, seq (seq x y) z = seq x (seq y z)
+  /-- Monotonicity of `seq` in both arguments. -/
   seq_mono : ∀ {a b c d}, le a b → le c d → le (seq a c) (seq b d)
+  /-- Left upper-bound property of `join`. -/
   le_join_left : ∀ x y, le x (join x y)
+  /-- Right upper-bound property of `join`. -/
   le_join_right : ∀ x y, le y (join x y)
+  /-- Least-upper-bound property of `join`. -/
   join_lub : ∀ {x y z}, le x z → le y z → le (join x y) z
 
 namespace ResourceAlgebra
@@ -69,7 +82,9 @@ end ResourceAlgebra
 
 /-- RAM cost metric: sequential time adds, space takes maximum. -/
 structure RAMCost where
+  /-- Sequential step count (adds across sequential composition). -/
   time  : Nat
+  /-- Peak memory usage (takes maximum across sequential composition). -/
   space : Nat
   deriving DecidableEq, Repr
 
@@ -94,7 +109,9 @@ instance : ResourceAlgebra RAMCost where
 tracks circuit `area` and wall-clock `time` with scalar price-performance cost `area * time`.
 Under sequential composition without hardware reuse, area adds conservatively and time adds. -/
 structure ATCost where
+  /-- Circuit area (silicon footprint). -/
   area : Nat
+  /-- Wall-clock execution time. -/
   time : Nat
   deriving DecidableEq, Repr
 
@@ -116,6 +133,7 @@ instance : ResourceAlgebra ATCost where
   le_join_right _ _ := ⟨Nat.le_max_right _ _, Nat.le_max_right _ _⟩
   join_lub h₁ h₂ := ⟨Nat.max_le.mpr ⟨h₁.1, h₂.1⟩, Nat.max_le.mpr ⟨h₁.2, h₂.2⟩⟩
 
+/-- Monotonicity of the scalar `AT` product `area * time` with respect to `ResourceAlgebra.le`. -/
 theorem ATCost.product_mono {a b : ATCost} (h : ResourceAlgebra.le a b) :
     a.product ≤ b.product :=
   Nat.mul_le_mul h.1 h.2
@@ -123,10 +141,15 @@ theorem ATCost.product_mono {a b : ATCost} (h : ResourceAlgebra.le a b) :
 /-- A concrete cost assignment for oracle calls, discrete randomness, typed primitive ops,
 and local reduction state accesses in a `ResourceAlgebra R`. -/
 structure CostModel (OpI O_I R : Type) [ResourceAlgebra R] where
+  /-- Cost of issuing oracle query `q : O_I`. -/
   oracleCost : O_I → R
+  /-- Cost of executing primitive randomness draw `r : RandOp`. -/
   randCost   : RandOp → R
+  /-- Cost of invoking typed primitive operation `p : OpI`. -/
   opCost     : OpI → R
+  /-- Cost of reading local reduction state (`RedI.getState`). -/
   readCost   : R
+  /-- Cost of writing local reduction state (`RedI.setState`). -/
   writeCost  : R
 
 /-- Standard query-counting `CostModel` in `Nat`. -/
@@ -173,9 +196,12 @@ def CostModel.redStepCost {OpI O_I S R : Type} [ResourceAlgebra R]
 inductive AdvCostLe {OpI O_I R : Type} [ra : ResourceAlgebra R]
     (M : CostModel OpI O_I R) {Op : OracleSpec OpI} {O : OracleSpec O_I} :
     {α : Type} → R → AdvComp Op O α → Prop where
+  /-- A pure return has cost `zero`. -/
   | pure {α : Type} (a : α) : AdvCostLe M ra.zero (.pure a)
+  /-- A step `i` followed by continuation `k` (bounded by `c` on every branch) costs `seq (advStepCost i) c`. -/
   | call {α : Type} {c : R} (i : AdvI OpI O_I) (k : AdvSpec Op O i → AdvComp Op O α) :
       (∀ r, AdvCostLe M c (k r)) → AdvCostLe M (ra.seq (M.advStepCost i) c) (.call i k)
+  /-- Weakening: any bound `c₁` can be relaxed to `c₂ ≥ c₁`. -/
   | mono {α : Type} {c₁ c₂ : R} {comp : AdvComp Op O α} :
       AdvCostLe M c₁ comp → ra.le c₁ c₂ → AdvCostLe M c₂ comp
 
@@ -183,9 +209,12 @@ inductive AdvCostLe {OpI O_I R : Type} [ra : ResourceAlgebra R]
 inductive RedCostLe {OpI O_I S R : Type} [ra : ResourceAlgebra R]
     (M : CostModel OpI O_I R) {Op : OracleSpec OpI} {O : OracleSpec O_I} :
     {α : Type} → R → RedComp Op O S α → Prop where
+  /-- A pure return has cost `zero`. -/
   | pure {α : Type} (a : α) : RedCostLe M ra.zero (.pure a)
+  /-- A reduction step `i` followed by continuation `k` (bounded by `c`) costs `seq (redStepCost i) c`. -/
   | call {α : Type} {c : R} (i : RedI OpI O_I S) (k : RedSpec Op O S i → RedComp Op O S α) :
       (∀ r, RedCostLe M c (k r)) → RedCostLe M (ra.seq (M.redStepCost i) c) (.call i k)
+  /-- Weakening: any bound `c₁` can be relaxed to `c₂ ≥ c₁`. -/
   | mono {α : Type} {c₁ c₂ : R} {comp : RedComp Op O S α} :
       RedCostLe M c₁ comp → ra.le c₁ c₂ → RedCostLe M c₂ comp
 

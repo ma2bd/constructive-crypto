@@ -271,18 +271,30 @@ per-query failure probability bound `ε : Nat → Rat`:
   outputs differ or `good` breaks is at most `ε k`. -/
 structure StatisticalCoupling {I : Type} {O : OracleSpec I}
     (o₁ o₂ : OracleImpl O) where
+  /-- Invariant relating coupled states of `o₁` and `o₂`. -/
   good   : o₁.stateType → o₂.stateType → Bool
+  /-- Joint initial distribution over `(o₁.stateType × o₂.stateType)`. -/
   init   : Dist (o₁.stateType × o₂.stateType)
+  /-- First marginal of `init` equals `o₁.initialState`. -/
   init_fst : init.map Prod.fst = o₁.initialState
+  /-- Second marginal of `init` equals `o₂.initialState`. -/
   init_snd : init.map Prod.snd = o₂.initialState
+  /-- Upper bound on the probability that `good` fails at initialization. -/
   init_err : Rat
+  /-- Proof that `good` fails at initialization with probability at most `init_err`. -/
   init_good : Dist.probEvent init (fun p => !good p.1 p.2) ≤ init_err
+  /-- Joint per-query transition coupling `o₁.queries q s₁` and `o₂.queries q s₂`. -/
   step   : (q : I) → o₁.stateType → o₂.stateType →
            Dist ((O q × o₁.stateType) × (O q × o₂.stateType))
+  /-- First marginal of `step` equals `o₁.queries q s₁`. -/
   step_fst : ∀ q s₁ s₂, (step q s₁ s₂).map Prod.fst = o₁.queries q s₁
+  /-- Second marginal of `step` equals `o₂.queries q s₂`. -/
   step_snd : ∀ q s₁ s₂, (step q s₁ s₂).map Prod.snd = o₂.queries q s₂
+  /-- Per-query statistical divergence upper bound. -/
   step_err : Rat
+  /-- Non-negativity of `step_err`. -/
   step_err_nonneg : 0 ≤ step_err
+  /-- From any `good` state pair, any `[0, 1]`-valued test vanishing when outputs agree and `good` holds has expectation at most `step_err`. -/
   step_good : ∀ q s₁ s₂, good s₁ s₂ = true →
     ∀ (f : (O q × o₁.stateType) × (O q × o₂.stateType) → Rat),
       (∀ p, 0 ≤ f p) →

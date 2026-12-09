@@ -12,13 +12,17 @@ namespace ConstructiveCrypto
 
 /-- Two-oracle indistinguishability game over interface `O`. -/
 structure IndGame {I : Type} (O : OracleSpec I) : Type 1 where
+  /-- Left (typically real) oracle implementation. -/
   left  : OracleImpl O
+  /-- Right (typically ideal) oracle implementation. -/
   right : OracleImpl O
 
 /-- Single-oracle winning/search game over interface `O` with adversary output type `Out`
 and decidable winning predicate `win : Out → impl.stateType → Bool`. -/
 structure WinGame {I : Type} (O : OracleSpec I) (Out : Type) : Type 1 where
+  /-- Underlying stateful probabilistic oracle implementation. -/
   impl : OracleImpl O
+  /-- Decidable winning predicate evaluated on `(adversaryOutput, finalOracleState)`. -/
   win  : Out → impl.stateType → Bool
 
 /-- Signed distinguishing advantage of `D` between oracles `o₁` and `o₂`:

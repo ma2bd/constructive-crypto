@@ -20,29 +20,36 @@ assumptions `WinAs`. -/
 inductive IndProof {OpI IIdx WIdx : Type} {Op : OracleSpec OpI} (evalOp : OpEval Op)
     (IndAs : IndAssumptions IIdx) (WinAs : WinAssumptions WIdx) :
     (q_b : ENat) → {I : Type} → {O : OracleSpec I} → OracleImpl O → OracleImpl O → Type 1 where
+  /-- Direct appeal to indistinguishability assumption `j : IIdx`. -/
   | assumption (j : IIdx) (q_b : ENat) :
       IndProof evalOp IndAs WinAs q_b (IndAs.left j) (IndAs.right j)
+  /-- Quantitative observational closeness hop with statistical distance `δ ≥ 0`. -/
   | obsClose {I : Type} {O : OracleSpec I} {o₁ o₂ : OracleImpl O}
       (q_b : ENat) (δ : Rat) (hδ : 0 ≤ δ) (h : ObsClose o₁ o₂ q_b δ) :
       IndProof evalOp IndAs WinAs q_b o₁ o₂
+  /-- Constructive Identical-Until-Bad hop backed by extractor `r_ext` for winning assumption `ℓ`. -/
   | untilBad {I : Type} {O : OracleSpec I} {o₁ o₂ : OracleImpl O}
       (ℓ : WIdx) (q_b : ENat)
       (r_ext : WinReduction Op (WinAs.assumptions ℓ).O O (WinAs.assumptions ℓ).Out Bool)
       (h : UntilBadSpec evalOp o₁ o₂ q_b (WinAs.game ℓ) r_ext) :
       IndProof evalOp IndAs WinAs q_b o₁ o₂
+  /-- Wrap an inner proof through a stateful `OracleReduction` `r` with query bound `hq`. -/
   | reduction {I₁ I₂ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
       (r : OracleReduction Op O₁ O₂) {o₁ o₂ : OracleImpl O₁}
       (q_out q_in : ENat) (hq : r.QueryBound q_out q_in) :
       IndProof evalOp IndAs WinAs q_in o₁ o₂ →
       IndProof evalOp IndAs WinAs q_out (r.apply evalOp o₁) (r.apply evalOp o₂)
+  /-- Symmetry: reverses `o₁ ≈ o₂` into `o₂ ≈ o₁` (compiles by flipping orientation bits). -/
   | symm {I : Type} {O : OracleSpec I} {o₁ o₂ : OracleImpl O} (q_b : ENat) :
       IndProof evalOp IndAs WinAs q_b o₁ o₂ →
       IndProof evalOp IndAs WinAs q_b o₂ o₁
+  /-- Transitivity: chains `o₁ ≈ om` and `om ≈ o₂` (compiles by appending reduction families). -/
   | trans {I : Type} {O : OracleSpec I} {o₁ : OracleImpl O} (om : OracleImpl O) {o₂ : OracleImpl O}
       (q_b : ENat) :
       IndProof evalOp IndAs WinAs q_b o₁ om →
       IndProof evalOp IndAs WinAs q_b om o₂ →
       IndProof evalOp IndAs WinAs q_b o₁ o₂
+  /-- Indexed hybrid sequence of length `n` connecting `ro 0` to `ro (Fin.last n)`. -/
   | longSequence {I : Type} {O : OracleSpec I} (n : Nat) (q_b : ENat)
       (ro : Fin (n + 1) → OracleImpl O) :
       ((i : Fin n) → IndProof evalOp IndAs WinAs q_b (ro i.castSucc) (ro i.succ)) →
@@ -171,12 +178,15 @@ and hopping between winning games via an `IndProof` whose distinguisher checks `
 inductive WinProof {OpI IIdx WIdx : Type} {Op : OracleSpec OpI} (evalOp : OpEval Op)
     (IndAs : IndAssumptions IIdx) (WinAs : WinAssumptions WIdx) :
     (q_b : ENat) → {I : Type} → {O : OracleSpec I} → {Out : Type} → WinGame O Out → Type 1 where
+  /-- Ideal / information-theoretic winning bound `advWin A W ≤ δ`. -/
   | ideal {I : Type} {O : OracleSpec I} {Out : Type} (q_b : ENat) (W : WinGame O Out)
       (δ : Rat) (hδ : 0 ≤ δ)
       (h : ∀ A : AdvComp Op O Out, AdvQueryLe q_b A → advWin evalOp A W ≤ δ) :
       WinProof evalOp IndAs WinAs q_b W
+  /-- Direct appeal to winning-game assumption `ℓ : WIdx`. -/
   | winAssumption (ℓ : WIdx) (q_b : ENat) :
       WinProof evalOp IndAs WinAs q_b (WinAs.game ℓ)
+  /-- Reduce winning game `W₂` to `W₁` via an explicit computable `WinReduction` `r`. -/
   | winReduction {I₁ I₂ : Type} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂} {Out₁ Out₂ : Type}
       (r : WinReduction Op O₁ O₂ Out₁ Out₂) (q_out q_in : ENat)
       (W₁ : WinGame O₁ Out₁) (W₂ : WinGame O₂ Out₂)
@@ -185,6 +195,7 @@ inductive WinProof {OpI IIdx WIdx : Type} {Op : OracleSpec OpI} (evalOp : OpEval
         advWin evalOp A W₂ ≤ advWin evalOp (r.applyToAdv A) W₁) :
       WinProof evalOp IndAs WinAs q_in W₁ →
       WinProof evalOp IndAs WinAs q_out W₂
+  /-- Hop from winning game `W₁` to `W₂` via an indistinguishability proof `o₁ ≈ o₂` and distinguisher wrapper `toDist`. -/
   | hopInd {I I' : Type} {O : OracleSpec I} {O' : OracleSpec I'} {Out : Type}
       (q_b q_ind : ENat) (W₁ W₂ : WinGame O Out)
       (o₁ o₂ : OracleImpl O')

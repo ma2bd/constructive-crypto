@@ -19,7 +19,9 @@ def EmptySpec : OracleSpec Empty := Empty.elim
 
 /-- Computable free monad of interactive computations querying oracle interface `O`. -/
 inductive Comp {I : Type} (O : OracleSpec I) (α : Type) : Type where
+  /-- Terminate immediately with return value `a`. -/
   | pure (a : α) : Comp O α
+  /-- Issue oracle query `q` and pass the response to continuation `k`. -/
   | call (q : I) (k : O q → Comp O α) : Comp O α
 
 namespace Comp
@@ -134,11 +136,15 @@ theorem simulate_map {I : Type} {O : OracleSpec I} {m : Type → Type}
 of `c` makes at most `q` calls satisfying `count i = true`. -/
 inductive QueryLe {I : Type} {O : OracleSpec I} (count : I → Bool) :
     {α : Type} → ENat → Comp O α → Prop where
+  /-- A pure computation makes zero queries and satisfies any bound `q`. -/
   | pure {α : Type} {q : ENat} (a : α) : QueryLe count q (.pure a)
+  /-- A counted oracle call (`count i = true`) consumes one unit of query budget. -/
   | callCount {α : Type} {n : ENat} (i : I) (k : O i → Comp O α) :
       count i = true → (∀ r, QueryLe count n (k r)) → QueryLe count (n + 1) (.call i k)
+  /-- An uncounted call (`count i = false`, e.g. randomness or local ops) consumes zero query budget. -/
   | callFree {α : Type} {n : ENat} (i : I) (k : O i → Comp O α) :
       count i = false → (∀ r, QueryLe count n (k r)) → QueryLe count n (.call i k)
+  /-- Monotonicity: any bound `n` can be weakened to `m ≥ n`. -/
   | mono {α : Type} {n m : ENat} {c : Comp O α} :
       QueryLe count n c → n ≤ m → QueryLe count m c
 

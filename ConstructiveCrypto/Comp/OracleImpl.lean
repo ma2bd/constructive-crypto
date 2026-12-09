@@ -65,8 +65,11 @@ end RState
 
 /-- A stateful probabilistic oracle implementation for specification `O`. -/
 structure OracleImpl {I : Type} (O : OracleSpec I) : Type 1 where
+  /-- Internal state type maintained across oracle calls. -/
   stateType    : Type
+  /-- Initial distribution over oracle states. -/
   initialState : Dist stateType
+  /-- Stateful probabilistic query handler for each query `q : I`. -/
   queries      : Comp.QueryImpl O (RState stateType)
 
 /-- Pure computable evaluator for a typed primitive operation interface `Op`. -/
@@ -78,8 +81,11 @@ def EmptyOpEval : OpEval EmptySpec := fun e => Empty.elim e
 /-- Effects available to an adversary or reduction initializer:
 underlying oracle queries, explicit finite randomness, and typed primitive operations. -/
 inductive AdvI (OpI O_I : Type) : Type where
+  /-- Issue an oracle query `q : O_I`. -/
   | oracle (q : O_I)
+  /-- Draw explicit finite randomness `r : RandOp`. -/
   | rand   (r : RandOp)
+  /-- Invoke a cost-tracked primitive operation `p : OpI`. -/
   | op     (p : OpI)
 
 /-- Oracle specification for `AdvI`. -/
@@ -162,10 +168,15 @@ end AdvComp
 /-- Effects available to a stateful reduction query handler:
 inner oracle queries, explicit finite randomness, typed primitive ops, and local state. -/
 inductive RedI (OpI O_I S : Type) : Type where
+  /-- Issue an inner oracle query `q : O_I`. -/
   | oracle   (q : O_I)
+  /-- Draw explicit finite randomness `r : RandOp`. -/
   | rand     (r : RandOp)
+  /-- Invoke a cost-tracked primitive operation `p : OpI`. -/
   | op       (p : OpI)
+  /-- Read the reduction's local state `S`. -/
   | getState
+  /-- Overwrite the reduction's local state with `s : S`. -/
   | setState (s : S)
 
 /-- Oracle specification for `RedI`. -/

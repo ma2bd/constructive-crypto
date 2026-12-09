@@ -19,8 +19,11 @@ namespace ConstructiveCrypto
 into an outer oracle `O₂`, using ambient typed primitive operations `Op`. -/
 structure OracleReduction {OpI I₁ I₂ : Type}
     (Op : OracleSpec OpI) (O₁ : OracleSpec I₁) (O₂ : OracleSpec I₂) : Type 1 where
+  /-- Local internal state type maintained by the reduction. -/
   stateType    : Type
+  /-- Computable setup program producing the initial reduction state (may query `O₁`). -/
   initialState : AdvComp Op O₁ stateType
+  /-- Computable handler simulating each outer query `q : I₂` using `O₁` and local state. -/
   queries      : (q : I₂) → RedComp Op O₁ stateType (O₂ q)
 
 namespace OracleReduction
@@ -504,7 +507,9 @@ end OracleReduction
 negates the distinguisher's Boolean output on `symm` hops. -/
 structure OrientedReduction {OpI I₁ I₂ : Type}
     (Op : OracleSpec OpI) (O₁ : OracleSpec I₁) (O₂ : OracleSpec I₂) : Type 1 where
+  /-- Underlying stateful oracle reduction. -/
   red  : OracleReduction Op O₁ O₂
+  /-- When `true`, negates the distinguisher's final `Bool` output (for `symm` hops). -/
   flip : Bool := false
 
 namespace OrientedReduction
@@ -545,7 +550,9 @@ search/winning-game reductions and combined indistinguishability reductions. -/
 structure WinReduction {OpI I₁ I₂ : Type}
     (Op : OracleSpec OpI) (O₁ : OracleSpec I₁) (O₂ : OracleSpec I₂)
     (Out₁ Out₂ : Type) : Type 1 where
+  /-- Underlying stateful oracle reduction simulating `O₂` from `O₁`. -/
   red      : OracleReduction Op O₁ O₂
+  /-- Post-processor converting the outer output `Out₂` and final reduction state into `Out₁`. -/
   finalize : Out₂ → red.stateType → AdvComp Op O₁ Out₁
 
 namespace WinReduction
