@@ -8,6 +8,7 @@ import ConstructiveCrypto.Comp.ReductionFamily
 import ConstructiveCrypto.Semantics.Game
 import ConstructiveCrypto.Semantics.ObsClose
 import ConstructiveCrypto.Semantics.UntilBad
+import ConstructiveCrypto.Semantics.HCoeff
 import ConstructiveCrypto.Calculus.Assumptions
 import ConstructiveCrypto.Calculus.ProofTree
 import ConstructiveCrypto.Calculus.Compile

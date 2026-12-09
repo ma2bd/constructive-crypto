@@ -352,4 +352,256 @@ theorem reductionFamily_combine_costBound {OpI I₁ I₂ R : Type} [ra : Resourc
   · exact AdversaryCostLe.map Bool.not hbranch
   · exact AdversaryCostLe.map id hbranch
 
+/-! ## State-Size-Aware Memory-Tightness Layer -/
+
+/-- Add persistent state-memory silicon area (`cellArea * peakMem`) to an `ATCost`,
+so memory-tight reductions (`peakMem = O(1)`) achieve strictly better Bernstein–Lange `AT`
+than lazy-table reductions (`peakMem = O(q)`). -/
+def ATCost.withMemory (c : ATCost) (peakMem : Nat) (cellArea : Nat := 8) : ATCost :=
+  ⟨c.area + cellArea * peakMem, c.time⟩
+
+/-- Monotonicity of `ATCost.withMemory` in both compute cost and peak memory footprint. -/
+theorem ATCost.withMemory_mono {c₁ c₂ : ATCost} {m₁ m₂ cellArea : Nat}
+    (hc : ResourceAlgebra.le c₁ c₂) (hm : m₁ ≤ m₂) :
+    ResourceAlgebra.le (c₁.withMemory m₁ cellArea) (c₂.withMemory m₂ cellArea) :=
+  ⟨Nat.add_le_add hc.1 (Nat.mul_le_mul_left cellArea hm), hc.2⟩
+
+/-- Objective state memory footprint (in machine words / field elements) for standard reduction
+state types: `Unit = 0`, scalars/group elements = `1`, products add, lists sum their elements. -/
+class StateFootprint (S : Type) where
+  /-- Word count occupied by a runtime state value `s : S`. -/
+  words : S → Nat
+
+instance : StateFootprint Unit where
+  words _ := 0
+
+instance : StateFootprint Bool where
+  words _ := 1
+
+instance : StateFootprint Nat where
+  words _ := 1
+
+instance (n : Nat) : StateFootprint (Fin n) where
+  words _ := 1
+
+instance (n : Nat) : StateFootprint (BitVec n) where
+  words _ := 1
+
+instance {α β : Type} [fa : StateFootprint α] [fb : StateFootprint β] :
+    StateFootprint (α × β) where
+  words p := fa.words p.1 + fb.words p.2
+
+instance {α : Type} [fa : StateFootprint α] : StateFootprint (Option α) where
+  words
+    | none   => 1
+    | some a => 1 + fa.words a
+
+instance {α : Type} [fa : StateFootprint α] : StateFootprint (List α) where
+  words l := l.foldl (fun acc x => acc + fa.words x) 0
+
+/-- Helper: word count of `x :: xs` equals `words x + words xs`. -/
+theorem StateFootprint.words_cons {α : Type} [fa : StateFootprint α] (x : α) (xs : List α) :
+    StateFootprint.words (x :: xs) = fa.words x + StateFootprint.words xs := by
+  have hfold : ∀ (init : Nat) (l : List α),
+      l.foldl (fun acc y => acc + fa.words y) init =
+      init + l.foldl (fun acc y => acc + fa.words y) 0 := by
+    intro init l
+    induction l generalizing init with
+    | nil => simp
+    | cons a rest ih =>
+      simp only [List.foldl_cons, Nat.zero_add]
+      rw [ih (init + fa.words a), ih (fa.words a), Nat.add_assoc]
+  simp only [StateFootprint.words, List.foldl_cons, Nat.zero_add]
+  exact hfold (fa.words x) xs
+
+/-- Inductive predicate asserting that every terminal `.pure a` of an `AdversaryComp` satisfies `P a`. -/
+inductive AdversaryOutputPred {OpI O_I : Type} {Op : OracleSpec OpI} {O : OracleSpec O_I}
+    {α : Type} (P : α → Prop) : AdversaryComp Op O α → Prop where
+  /-- Pure return satisfies `P a`. -/
+  | pure {a : α} : P a → AdversaryOutputPred P (.pure a)
+  /-- Effect call satisfies `P` on every continuation branch. -/
+  | call (i : AdversaryEffect OpI O_I) (k : AdversarySpec Op O i → AdversaryComp Op O α) :
+      (∀ r, AdversaryOutputPred P (k r)) → AdversaryOutputPred P (.call i k)
+
+theorem AdversaryOutputPred.bind {OpI O_I : Type} {Op : OracleSpec OpI} {O : OracleSpec O_I}
+    {α β : Type} {P : α → Prop} {Q : β → Prop}
+    {c : AdversaryComp Op O α} {f : α → AdversaryComp Op O β}
+    (hc : AdversaryOutputPred P c) (hf : ∀ a, P a → AdversaryOutputPred Q (f a)) :
+    AdversaryOutputPred Q (c.bind f) := by
+  induction hc with
+  | pure hp => exact hf _ hp
+  | call i k _ ih => exact .call i (fun r => (k r).bind f) ih
+
+theorem AdversaryOutputPred.map {OpI O_I : Type} {Op : OracleSpec OpI} {O : OracleSpec O_I}
+    {α β : Type} {P : α → Prop} {Q : β → Prop} {g : α → β} {c : AdversaryComp Op O α}
+    (hc : AdversaryOutputPred P c) (hg : ∀ a, P a → Q (g a)) :
+    AdversaryOutputPred Q (c.map g) :=
+  hc.bind (fun _ hp => .pure (hg _ hp))
+
+/-- Inductive peak-memory safety judgment for a `ReductionComp`:
+starting from state `s`, every `.setState s'` writes a state with `mem s' ≤ peak` and every
+terminal execution state satisfies `InvPost`. -/
+inductive ReductionStateSafe {OpI O_I S : Type} {Op : OracleSpec OpI} {O : OracleSpec O_I}
+    (mem : S → Nat) (InvPost : S → Prop) (peak : Nat) :
+    {α : Type} → ReductionComp Op O S α → S → Prop where
+  /-- Pure return at state `s` requires `InvPost s`. -/
+  | pure {α : Type} (a : α) {s : S} : InvPost s → ReductionStateSafe mem InvPost peak (.pure a) s
+  /-- Oracle query preserves state `s` and continues safely on all answers. -/
+  | oracle {α : Type} (q : O_I) (k : O q → ReductionComp Op O S α) {s : S} :
+      (∀ r, ReductionStateSafe mem InvPost peak (k r) s) →
+      ReductionStateSafe mem InvPost peak (.call (.oracle q) k) s
+  /-- Random draw preserves state `s` and continues safely on all outcomes. -/
+  | rand {α : Type} (rd : RandOp) (k : RandSpec rd → ReductionComp Op O S α) {s : S} :
+      (∀ x, ReductionStateSafe mem InvPost peak (k x) s) →
+      ReductionStateSafe mem InvPost peak (.call (.rand rd) k) s
+  /-- Primitive op preserves state `s` and continues safely on all results. -/
+  | op {α : Type} (p : OpI) (k : Op p → ReductionComp Op O S α) {s : S} :
+      (∀ y, ReductionStateSafe mem InvPost peak (k y) s) →
+      ReductionStateSafe mem InvPost peak (.call (.op p) k) s
+  /-- Reading local state feeds `s` and continues safely at `s`. -/
+  | getState {α : Type} (k : S → ReductionComp Op O S α) {s : S} :
+      ReductionStateSafe mem InvPost peak (k s) s →
+      ReductionStateSafe mem InvPost peak (.call .getState k) s
+  /-- Writing local state `s'` requires `mem s' ≤ peak` and continues safely at `s'`. -/
+  | setState {α : Type} (s' : S) (k : Unit → ReductionComp Op O S α) {s : S} :
+      mem s' ≤ peak →
+      ReductionStateSafe mem InvPost peak (k ()) s' →
+      ReductionStateSafe mem InvPost peak (.call (.setState s') k) s
+
+/-- Weakening of `ReductionStateSafe` in both the peak memory bound and post-invariant. -/
+theorem ReductionStateSafe.mono {OpI O_I S α : Type} {Op : OracleSpec OpI} {O : OracleSpec O_I}
+    {mem : S → Nat} {Inv₁ Inv₂ : S → Prop} {p₁ p₂ : Nat}
+    {c : ReductionComp Op O S α} {s : S}
+    (h : ReductionStateSafe mem Inv₁ p₁ c s)
+    (hp : p₁ ≤ p₂) (hInv : ∀ st, Inv₁ st → Inv₂ st) :
+    ReductionStateSafe mem Inv₂ p₂ c s := by
+  induction h with
+  | pure a hs => exact .pure a (hInv _ hs)
+  | oracle q k _ ih => exact .oracle q k ih
+  | rand rd k _ ih => exact .rand rd k ih
+  | op p k _ ih => exact .op p k ih
+  | getState k _ ih => exact .getState k ih
+  | setState s' k hle _ ih => exact .setState s' k (Nat.le_trans hle hp) ih
+
+/-- Sequential composition for `ReductionStateSafe` across `Comp.bind`. -/
+theorem ReductionStateSafe.bind {OpI O_I S α β : Type} {Op : OracleSpec OpI} {O : OracleSpec O_I}
+    {mem : S → Nat} {InvMid InvPost : S → Prop} {peak : Nat}
+    {c : ReductionComp Op O S α} {f : α → ReductionComp Op O S β} {s : S}
+    (hc : ReductionStateSafe mem InvMid peak c s)
+    (hf : ∀ a s', InvMid s' → ReductionStateSafe mem InvPost peak (f a) s') :
+    ReductionStateSafe mem InvPost peak (c.bind f) s := by
+  induction hc with
+  | pure a hs => exact hf a _ hs
+  | oracle q k _ ih => exact .oracle q (fun r => (k r).bind f) ih
+  | rand rd k _ ih => exact .rand rd (fun x => (k x).bind f) ih
+  | op p k _ ih => exact .op p (fun y => (k y).bind f) ih
+  | getState k _ ih => exact .getState (fun st => (k st).bind f) ih
+  | setState s' k hle _ ih => exact .setState s' (fun u => (k u).bind f) hle ih
+
+/-- **Unbounded Memory-Tightness Certificate (`OracleReduction.PeakStateLe`)**:
+certifies that an `OracleReduction` maintains an invariant `Inv` such that every reachable state
+(initial, intermediate, and final) occupies at most `peak` words under `mem`, regardless of how
+many queries the adversary makes! -/
+structure OracleReduction.PeakStateLe {OpI I₁ I₂ : Type}
+    {Op : OracleSpec OpI} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
+    (r : OracleReduction Op O₁ O₂) (mem : r.stateType → Nat) (peak : Nat) : Type where
+  /-- State invariant preserved across all queries. -/
+  Inv : r.stateType → Prop
+  /-- Every state satisfying `Inv` uses at most `peak` words. -/
+  inv_mem : ∀ s, Inv s → mem s ≤ peak
+  /-- `initialState` always terminates in a state satisfying `Inv`. -/
+  init_inv : AdversaryOutputPred Inv r.initialState
+  /-- Every query handler preserves `Inv` and never writes a state exceeding `peak` words. -/
+  step_safe : ∀ q₂ s, Inv s → ReductionStateSafe mem Inv peak (r.queries q₂) s
+
+/-- **Unbounded Memory-Tightness Composition Theorem**:
+if `r` has `PeakStateLe mem peak`, then for **EVERY** adversary `A` (arbitrary query count!) and
+every initial state `s` satisfying `Inv`, `r.liftAdversary A` preserves `Inv` and never exceeds
+`peak` memory words! -/
+theorem OracleReduction.PeakStateLe.liftAdversary_safe {OpI I₁ I₂ Out : Type}
+    {Op : OracleSpec OpI} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
+    {r : OracleReduction Op O₁ O₂} {mem : r.stateType → Nat} {peak : Nat}
+    (h : r.PeakStateLe mem peak) (A : AdversaryComp Op O₂ Out)
+    (s : r.stateType) (hs : h.Inv s) :
+    ReductionStateSafe mem h.Inv peak (r.liftAdversary A) s := by
+  induction A generalizing s with
+  | pure a => exact .pure a hs
+  | call i k ih =>
+    cases i with
+    | oracle q₂ => exact ReductionStateSafe.bind (h.step_safe q₂ s hs) (fun res s' hs' => ih res s' hs')
+    | rand rd   => exact .rand rd _ (fun x => ih x s hs)
+    | op p      => exact .op p _ (fun y => ih y s hs)
+
+/-- **Query-Bounded Peak Memory Certificate (`OracleReduction.PeakStateLeBounded`)**:
+certifies that an `OracleReduction` uses at most `peakAt k` words after `k` queries (capturing
+both $O(1)$ memory-tight reductions and $O(q)$ lazy-table reductions like Feistel or GGM!). -/
+structure OracleReduction.PeakStateLeBounded {OpI I₁ I₂ : Type}
+    {Op : OracleSpec OpI} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
+    (r : OracleReduction Op O₁ O₂) (mem : r.stateType → Nat) (peakAt : Nat → Nat) : Type where
+  /-- Monotonicity of the peak-memory growth function `peakAt`. -/
+  peakAt_mono : ∀ {a b}, a ≤ b → peakAt a ≤ peakAt b
+  /-- Step-indexed state invariant holding after `k` queries. -/
+  Inv : Nat → r.stateType → Prop
+  /-- Every state satisfying `Inv k` occupies at most `peakAt k` words. -/
+  inv_mem : ∀ k s, Inv k s → mem s ≤ peakAt k
+  /-- `initialState` terminates in a state satisfying `Inv 0`. -/
+  init_inv : AdversaryOutputPred (Inv 0) r.initialState
+  /-- Query handler transitions `Inv k` to `Inv (k + 1)` without exceeding `peakAt (k + 1)` words. -/
+  step_safe : ∀ k q₂ s, Inv k s →
+    ReductionStateSafe mem (Inv (k + 1)) (peakAt (k + 1)) (r.queries q₂) s
+
+/-- Any $O(1)$ memory-tight `PeakStateLe` immediately yields a constant `PeakStateLeBounded`. -/
+def OracleReduction.PeakStateLe.toBounded {OpI I₁ I₂ : Type}
+    {Op : OracleSpec OpI} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
+    {r : OracleReduction Op O₁ O₂} {mem : r.stateType → Nat} {peak : Nat}
+    (h : r.PeakStateLe mem peak) :
+    r.PeakStateLeBounded mem (fun _ => peak) where
+  peakAt_mono _ := Nat.le_refl peak
+  Inv _ s       := h.Inv s
+  inv_mem _     := h.inv_mem
+  init_inv      := h.init_inv
+  step_safe _   := h.step_safe
+
+/-- **Query-Bounded Peak Memory Composition Theorem**:
+if `r` satisfies `PeakStateLeBounded mem peakAt`, then against any `q`-query adversary `A`
+starting from `Inv k s`, `r.liftAdversary A` terminates in `Inv m` for some `m ≤ k + q` and
+never writes a state exceeding `peakAt (k + q)` words! -/
+theorem OracleReduction.PeakStateLeBounded.liftAdversary_safe {OpI I₁ I₂ Out : Type}
+    {Op : OracleSpec OpI} {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
+    {r : OracleReduction Op O₁ O₂} {mem : r.stateType → Nat} {peakAt : Nat → Nat}
+    (h : r.PeakStateLeBounded mem peakAt) (q k : Nat)
+    (A : AdversaryComp Op O₂ Out) (hA : AdversaryQueryLe (.ofNat q) A)
+    (s : r.stateType) (hs : h.Inv k s) :
+    ReductionStateSafe mem (fun s' => ∃ m, m ≤ k + q ∧ h.Inv m s') (peakAt (k + q))
+      (r.liftAdversary A) s := by
+  induction q generalizing k A s with
+  | zero =>
+    induction A with
+    | pure a => exact .pure a ⟨k, Nat.le_refl k, hs⟩
+    | call i cont ihc =>
+      cases i with
+      | oracle q₂ => exact False.elim (Comp.QueryLe.no_call_zero rfl hA)
+      | rand rd =>
+        exact .rand rd _ (fun x => ihc x (Comp.QueryLe.inv_call_false rfl hA x))
+      | op p =>
+        exact .op p _ (fun y => ihc y (Comp.QueryLe.inv_call_false rfl hA y))
+  | succ q' ih =>
+    induction A with
+    | pure a => exact .pure a ⟨k, Nat.le_add_right k (q' + 1), hs⟩
+    | call i cont ihc =>
+      cases i with
+      | oracle q₂ =>
+        have hstep := (h.step_safe k q₂ s hs).mono
+          (h.peakAt_mono (show k + 1 ≤ k + (q' + 1) by omega))
+          (fun _ hs' => hs')
+        refine ReductionStateSafe.bind hstep (fun res s' hs' => ?_)
+        have hsub := ih (k + 1) (cont res) (Comp.QueryLe.inv_call_true rfl hA res) s' hs'
+        have heq : k + 1 + q' = k + (q' + 1) := by omega
+        rw [heq] at hsub
+        exact hsub
+      | rand rd =>
+        exact .rand rd _ (fun x => ihc x (Comp.QueryLe.inv_call_false rfl hA x))
+      | op p =>
+        exact .op p _ (fun y => ihc y (Comp.QueryLe.inv_call_false rfl hA y))
+
 end ConstructiveCrypto
