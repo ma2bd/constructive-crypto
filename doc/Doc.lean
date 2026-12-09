@@ -71,6 +71,40 @@ first five chapters below):
   `by_abstraction`, `by_rand_abstraction`, `game_hopping_until_bad`) and constructivity auditing
   (`#audit_constructive` and `Audit.lean`).
 
+# Comparison with Hopscotch
+
+`ConstructiveCrypto` preserves the core [Hopscotch](https://github.com/ravst/Hopscotch)
+game-hopping workflow (`OracleImpl`, `OracleReduction`, `goodDoubleAction`, `game_hopping`,
+`by_abstraction`, `by_rand_abstraction`, and multi-step hybrid proofs), while changing the
+foundation to support constructive, executable reductions.
+
+Where `ConstructiveCrypto` goes further:
+
+* *Executable, zero-`Classical.choice` reductions*: every reduction runs directly via
+  `AdversaryComp.exec` and `StdGen` and is checked by `#audit_constructive` and `Audit.lean`
+  (no `PMF` or `Classical.choice` inside reduction programs).
+* *Zero Mathlib and fast builds*: builds from scratch on bare Lean 4.36 using exact rational
+  (`Rat`) distributions and advantages instead of `ENNReal` or `ℝ`.
+* *Richer game and hop calculus*: native `WinGame` (EUF-CMA and fixed unkeyed hash collision
+  resistance), quantitative statistical hops (`ObsClose δ` via `StatisticalCoupling`), constructive
+  Identical-Until-Bad (`IndProof.untilBad`), a single oriented reduction per assumption
+  (`OrientedReduction.flip`), and end-to-end query-bounded composition (`IndProof.subst`).
+* *Pluggable cost models and B.4 printer lifting*: `ResourceAlgebra` bounds (`Nat`, `RAMCost`,
+  `ATCost`) and randomized adversary `Printer` lifting are proved separately from probability
+  bounds.
+
+Tradeoffs compared to Hopscotch:
+
+* *Explicit computable sampling*: any type sampled inside a reduction needs a `ComputableSample`
+  bijection with `Fin card`, whereas Hopscotch allows arbitrary noncomputable `PMF`s.
+* *No built-in Mathlib algebra*: heavier algebraic primitives (such as pairings or lattices)
+  require defining computable interfaces or importing Mathlib in a downstream semantic package.
+* *Less specialized distribution `simp` sugar*: inner `Dist` and `RFTable` rewrites are currently
+  more explicit than Hopscotch's custom `PMF` simprocs.
+* *Standalone `*_red` terms for strict axiom auditing*: because Lean's `collectAxioms` traverses
+  erased `Prop` fields inside `IndProof`, audited reductions are written as standalone `*_red`
+  definitions linked to `compileInd`.
+
 # What the Build Enforces
 
 Four invariants hold across every commit:

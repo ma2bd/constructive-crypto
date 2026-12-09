@@ -32,7 +32,7 @@ lake env lean Audit.lean
 |---|---|---|
 | **Computation Layer** | `ConstructiveCrypto/Comp/` | `ENat`, exact finite rational `Dist`, free oracle monad `Comp`, `RandOp` / `ComputableSample`, `OracleImpl`, `AdversaryComp` (+ runnable `AdversaryComp.exec`), `OracleReduction`, `OrientedReduction`, `WinReduction`, `ReductionFamily` / `WinReductionFamily` (`combine` with zero `Classical.choice`) |
 | **Semantics Layer** | `ConstructiveCrypto/Semantics/` | `IndGame`, `WinGame`, `signedAdvantage` / `unsignedAdvantage` / `winProbability`, quantitative `ObsClose δ`, deterministic / probabilistic / bounded state abstractions (`CorrectAbstraction`, `CorrectAbstractionBind`, `CorrectAbstractionBounded`), `StatisticalCoupling`, `UntilBadSpec` / `BadEventCoupling` (Fundamental Lemma) |
-| **Calculus Layer** | `ConstructiveCrypto/Calculus/` | `IndAssumptions`, `WinAssumptions`, `IndProof` (with `IndProof.subst` modular composition and `IndProof.hybrid`), `WinProof`, `compileInd`, `compileWin`, `computationalSoundness_ind`, `constructive_disjunction_ind`, `computationalSoundness_win` |
+| **Calculus Layer** | `ConstructiveCrypto/Calculus/` | `IndAssumptions`, `WinAssumptions`, `IndProof` (with `IndProof.subst` modular composition and `IndProof.longSequence`), `WinProof`, `compileInd`, `compileWin`, `computationalSoundness_ind`, `constructive_disjunction_ind`, `computationalSoundness_win` |
 | **Cost Layer** | `ConstructiveCrypto/Cost/` | Pluggable `ResourceAlgebra` (`Nat`, `RAMCost`, `ATCost` with `ATCost.product_mono`), `CostModel`, `oracleReduction_costBound`, `reductionFamily_combine_costBound`, B.4 `Printer` lifting (`b4_lift_ind_expected_unsigned`, `b4_lift_ind_overall`) |
 | **Tactics Layer** | `ConstructiveCrypto/Tactic/` & `Audit.lean` | `obs_eq`, `obs_eq_bounded`, `by_abstraction`, `by_rand_abstraction`, `game_hopping`, `game_hopping_reduce_assumption`, `game_hopping_until_bad`, `#audit_constructive`, and whole-library `Audit.lean` |
 
@@ -69,6 +69,23 @@ All 9 Hopscotch proofs are mechanized with standalone 0-`Classical.choice` reduc
 `lake env lean Audit.lean` checks every non-internal constant in `ConstructiveCrypto.*`:
 1. **Zero** `sorryAx`, `Lean.ofReduceBool`, or `Lean.trustCompiler` anywhere in the library.
 2. **Zero `Classical.choice`** across every executable program and reduction definition (`Comp.*`, `AdversaryComp.exec`, syntactic `OracleReduction.*`, `OrientedReduction.*`, `WinReduction.*`, `ReductionFamily.*`, `WinReductionFamily.*`, and every standalone `*_red` reduction).
+
+---
+
+## Comparison with Hopscotch
+
+`ConstructiveCrypto` preserves the core [Hopscotch](https://github.com/ravst/Hopscotch) game-hopping workflow (`OracleImpl`, `OracleReduction`, `goodDoubleAction`, `game_hopping`, `by_abstraction`, `by_rand_abstraction`, and hybrid proofs), while shifting the foundation to constructive, executable reductions:
+
+- **What is stronger in `ConstructiveCrypto`:**
+  - **Executable, zero-`Classical.choice` reductions:** Every reduction runs directly via `AdversaryComp.exec` + `StdGen` and is checked by `#audit_constructive` / `Audit.lean` (no `PMF` or `Classical.choice` in reduction programs).
+  - **Zero Mathlib & fast builds:** Compiles from scratch on bare Lean 4.36 in seconds using exact rational (`Rat`) advantages.
+  - **Richer game & hop calculus:** Native `WinGame` (EUF-CMA, fixed unkeyed hash collision resistance), quantitative statistical hops (`ObsClose δ` via `StatisticalCoupling`), constructive Identical-Until-Bad (`IndProof.untilBad`), single oriented reductions per assumption (`OrientedReduction.flip`), and end-to-end query-bounded composition (`IndProof.subst`).
+  - **B.6 cost models & B.4 printer lifting:** Pluggable `ResourceAlgebra` cost bounds (`Nat`, `RAMCost`, `ATCost`) and randomized adversary `Printer` lifting decoupled from probability proofs.
+- **Tradeoffs compared to Hopscotch:**
+  - **Explicit computable sampling:** Every sampled type in a reduction requires a `ComputableSample` bijection to `Fin card` (Hopscotch allows arbitrary noncomputable `PMF`s).
+  - **No built-in Mathlib algebra:** Heavier algebraic primitives (e.g., pairings or lattices) require defining computable interfaces or importing Mathlib in a downstream semantic proof package.
+  - **Less specialized `simp` sugar on distributions:** Inner `Dist`/`RFTable` rewrites are currently more explicit than Hopscotch's custom `PMF` simprocs.
+  - **Standalone `*_red` definitions for strict axiom auditing:** Because Lean's `collectAxioms` walks erased `Prop` fields inside `IndProof`, audited reductions are defined as clean standalone `*_red` terms linked to `compileInd`.
 
 ---
 
