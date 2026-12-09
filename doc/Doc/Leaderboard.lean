@@ -17,24 +17,33 @@ Source: [`ConstructiveCrypto/Leaderboard.lean`](https://github.com/ma2bd/constru
 Because every constructive reduction proof in `ConstructiveCrypto` produces an explicit, executable
 attack program, a concrete rational advantage bound `(w, δ)`, and a machine-checked `ResourceAlgebra`
 cost bound `(initCost, stepCost)`, competing proofs of the *same* cryptographic theorem can be
-objectively ranked on a *kernel-verified leaderboard*—with zero self-reported numbers and zero
-possibility of hiding computation outside the cost meter.
+objectively ranked on a *kernel-verified, cheat-proof leaderboard*—with zero self-reported numbers
+and zero possibility of hiding computation outside the cost meter.
 
-# Challenges Submissions and Pareto Frontiers
+# Type-Enforced Parametric Challenges
 
-A `SingleIndChallenge` fixes the target game, assumption, query bound `qBound`, opaque primitive
-operation interface (`Op`, `evalOp`), and Bernstein–Lange `ATCost` model (`costModel`). Any
-`SingleIndSubmission ch` must supply a computable `ReductionFamily` together with Lean proofs of
-its advantage bound (`soundness`) and worst-case `initCost` / `stepCost` under `ch.costModel`.
+A `ParametricIndChallenge` closes the `Comp.pure` cost-dodging loophole at the type level by
+separating:
 
-From each verified submission we extract `SubmissionMetrics` across four axes—tightness weight `w`,
-statistical loss `δ`, total overhead area, and total overhead time—and evaluate:
+* *Opaque reduction context (`Ctx`)*: visible to reduction programs (`family : (ctx : ch.Ctx) → ...`),
+  exposing only abstract carrier types, sizes, generators, and typed `.op` signatures (`Op ctx`),
+  with *no* concrete algebraic operations (`mul`, `pow`, `F.eval`, etc.) in scope.
+* *Semantic instantiation (`Inst`, with `toCtx : Inst → Ctx`)*: visible *only* to the soundness
+  proof (`soundness`), supplying concrete algebraic instances (`PrimeOrderCyclicGroup G`, `PRF`)
+  and the operation evaluator `evalOp inst`.
 
-* *Strict Pareto dominance (`SubmissionMetrics.dominates`)* and the *Pareto frontier
-  (`paretoFrontier`)*,
-* *Bernstein–Lange Cost/Advantage Ratio (`SubmissionMetrics.blCostRatio`)*: for any concrete
-  adversary profile `(advAT, advEps)`, computes `AT(R(D)) / eps_assump` where
-  `eps_assump = (advEps - δ) / w` (lower is better; returns `none` when `advEps ≤ δ`).
+Because a `ParametricIndSubmission ch` is polymorphic over the opaque context `ctx`, Lean's type
+system makes calling unbilled primitive implementations inside `Comp.pure` un-typecheckable: every
+primitive operation *must* go through `.call (.op ...)` and be billed honestly under `ch.costModel`.
+Instantiating a parametric submission at any concrete `inst : ch.Inst` yields a
+`SingleIndSubmission` and `SubmissionMetrics` across four axes (weight `w`, statistical loss `δ`,
+total overhead area, total overhead time), enabling strict Pareto dominance
+(`SubmissionMetrics.dominates`), Pareto frontiers (`paretoFrontier`), and the
+*Bernstein–Lange Cost/Advantage Ratio* (`SubmissionMetrics.blCostRatio`).
+
+{docstring ParametricIndChallenge}
+
+{docstring ParametricIndSubmission}
 
 {docstring SingleIndChallenge}
 
@@ -54,46 +63,55 @@ statistical loss `δ`, total overhead area, and total overhead time—and evalua
 
 # Feistel Leaderboard Strict Dominance
 
-Both `feistelTightSubmission` and `feistelCoarseSubmission` share the exact same weight-3 PRF
-reduction `feistel3_prf_family` (with identical `initCost = ⟨4, 4⟩` and `stepCost = ⟨10, 10⟩`
-under `feistelATCostModel`), while the Bellare–Rogaway deferred-`RF₁` analysis cuts the
-statistical loss by more than half. Theorem `feistelLeaderboard_tight_dominates_coarse` certifies
-strict Pareto dominance for every `q ≥ 1`.
+In `feistelParamChallenge`, reduction programs receive only `PRFHandle n` (the abstract key space
+and its uniform sampler—*no* `F.eval` function!), so every local round-2 and round-3 PRF call inside
+`feistel3OpRed1` and `feistel3OpRed2` is forced through `PRFOpIdx.eval` and honestly metered under
+`feistelATCostModel` (`initCost = ⟨4, 4⟩`, `stepCost = ⟨13, 13⟩`). Both `feistelTightParamSubmission`
+and `feistelCoarseParamSubmission` share the same parametric weight-3 reduction `feistel3OpCombined`,
+and `feistelLeaderboard_tight_dominates_coarse` certifies strict Pareto dominance for every `q ≥ 1`.
 
-{docstring feistelChallenge}
+{docstring PRFHandle}
 
-{docstring feistelTightSubmission}
+{docstring PRFOpIdx}
 
-{docstring feistelCoarseSubmission}
+{docstring feistel3OpCombined}
+
+{docstring feistelParamChallenge}
+
+{docstring feistelTightParamSubmission}
+
+{docstring feistelCoarseParamSubmission}
 
 {docstring feistelLeaderboard_tight_dominates_coarse}
 
 # ElGamal Leaderboard Honest Opaque Ops and Pareto Frontier
 
-To compare the compositional Hybrid ElGamal proof (`weight = 2q`, `δ = 0`) against the Tight
-Random-Self-Reducibility proof (`weight = 2`, `δ = 1/|G|`) fairly, `elGamalChallenge` fixes an
-opaque primitive-operation signature `GroupOpSpec G` (`GroupOpIdx.mul` and `GroupOpIdx.pow`) billed
-under `groupATCostModel G` (`pow = ⟨32, 64⟩`, `mul = ⟨4, 2⟩`, `rand = ⟨2, 2⟩`, `oracle/read/write = ⟨1, 1⟩`).
+In `elGamalParamChallenge`, reduction programs receive only `GroupHandle` (the abstract carrier type
+`G`, order `order`, positivity `orderPos`, and generator `gen`—*no* `FiniteCyclicGroup G`, no `mul`,
+no `pow`, no `inv`, and no `log` in scope!). Every group multiplication and exponentiation inside
+both `ddhHybridParamStepRed` (`2 pow + 1 mul`, `stepCost = ⟨73, 135⟩`) and `ddhTightParamRed`
+(`4 pow + 3 mul`, `stepCost = ⟨145, 267⟩`) is forced by Lean's type system to dispatch through
+`GroupOpIdx` and be metered under `groupATCostModel`.
 
-Every group multiplication and exponentiation inside both `ddhHybridGroupOpStepRed` (`2 pow + 1 mul`,
-`stepCost = ⟨73, 135⟩`) and `ddhTightGroupOpRed` (`4 pow + 3 mul`, `stepCost = ⟨145, 267⟩`) is
-dispatched through `.call (.op ...)` and honestly metered. Because Hybrid wins on statistical loss
-and per-query `ATCost` while Tight wins on tightness weight, `elGamalLeaderboard_pareto_frontier`
-proves that *neither dominates the other* for any `q ≥ 2`—forming a genuine machine-checked Pareto
-frontier where Hybrid wins the Bernstein–Lange score at small `q` and Tight wins at large `q`.
+Because Hybrid wins on statistical loss (`0 < 1/|G|`) and per-query `ATCost` while Tight wins on
+tightness weight (`2 < 2q`), `elGamalLeaderboard_pareto_frontier` proves that *neither dominates
+the other* for any `q ≥ 2`—forming a genuine machine-checked Pareto frontier where Hybrid wins the
+Bernstein–Lange score at small `q` and Tight wins at large `q`.
+
+{docstring GroupHandle}
 
 {docstring GroupOpIdx}
 
 {docstring groupATCostModel}
 
-{docstring ddhTightGroupOpCombined}
+{docstring ddhTightParamCombined}
 
-{docstring ddhHybridGroupOpCombined}
+{docstring ddhHybridParamCombined}
 
-{docstring elGamalChallenge}
+{docstring elGamalParamChallenge}
 
-{docstring elGamalHybridSubmission}
+{docstring elGamalHybridParamSubmission}
 
-{docstring elGamalTightSubmission}
+{docstring elGamalTightParamSubmission}
 
 {docstring elGamalLeaderboard_pareto_frontier}

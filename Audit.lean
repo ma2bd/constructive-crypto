@@ -49,10 +49,14 @@ private def isConstructiveTarget (n : Name) : Bool :=
   s.startsWith "ConstructiveCrypto.ReductionFamily." ||
   s.startsWith "ConstructiveCrypto.WinReductionFamily." ||
   s.endsWith "_red" ||
-  n == ``ConstructiveCrypto.ddhTightGroupOpCombined ||
-  n == ``ConstructiveCrypto.ddhHybridGroupOpCombined ||
-  n == ``ConstructiveCrypto.ddhTightGroupOpRed ||
-  n == ``ConstructiveCrypto.ddhHybridGroupOpStepRed ||
+  n == ``ConstructiveCrypto.feistel3OpCombined ||
+  n == ``ConstructiveCrypto.feistel3OpRed1 ||
+  n == ``ConstructiveCrypto.feistel3OpRed2 ||
+  n == ``ConstructiveCrypto.feistel3OpRed3 ||
+  n == ``ConstructiveCrypto.ddhTightParamCombined ||
+  n == ``ConstructiveCrypto.ddhHybridParamCombined ||
+  n == ``ConstructiveCrypto.ddhTightParamRed ||
+  n == ``ConstructiveCrypto.ddhHybridParamStepRed ||
   n == ``ConstructiveCrypto.Examples.feistel3_red1 ||
   n == ``ConstructiveCrypto.Examples.feistel3_red2 ||
   n == ``ConstructiveCrypto.Examples.feistel3_red3 ||

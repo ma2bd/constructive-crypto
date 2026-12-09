@@ -68,10 +68,10 @@ All 9 Hopscotch proofs are mechanized with standalone 0-`Classical.choice` reduc
 
 ### Verified Constructive Proof Leaderboards (`ConstructiveCrypto/Leaderboard.lean`)
 
-Turns constructive proofs into kernel-verified competitive benchmarks (`SingleIndChallenge`, `SingleIndSubmission`, `SubmissionMetrics`, strict Pareto dominance `dominates`, `paretoFrontier`, and Bernstein–Lange Cost/Advantage scoring `blCostRatio`):
+Turns constructive proofs into **kernel-verified, type-enforced parametric** competitive benchmarks (`ParametricIndChallenge`, `ParametricIndSubmission`, `SubmissionMetrics`, strict Pareto dominance `dominates`, `paretoFrontier`, and Bernstein–Lange Cost/Advantage scoring `blCostRatio`). Because reduction programs only receive an opaque handle (`PRFHandle` / `GroupHandle` — with **no** `F.eval`, `mul`, `pow`, `inv`, or `log` in scope), Lean's type system makes unbilled computation inside `Comp.pure` un-typecheckable:
 
-- **Feistel 3-Round PRP Leaderboard**: `feistelTightSubmission` strictly dominates `feistelCoarseSubmission` for every $q \ge 1$ (`feistelLeaderboard_tight_dominates_coarse`).
-- **ElGamal Multi-Message `IND-CPA-Pub` Leaderboard**: Uses an honest opaque `GroupOpSpec G` billing every `mul` and `pow` under `groupATCostModel G`. `elGamalHybridSubmission` (weight $2q$, $\delta = 0$, `stepCost = ⟨73, 135⟩`) and `elGamalTightSubmission` (weight $2$, $\delta = 1/|G|$, `stepCost = ⟨145, 267⟩`) form a **machine-checked Pareto frontier** for every $q \ge 2$ (`elGamalLeaderboard_pareto_frontier`), where Hybrid wins the Bernstein–Lange score at small $q$ and Tight wins at large $q$. Run `lake exe constructive_crypto_test` to print live ranked tables.
+- **Feistel 3-Round PRP Leaderboard**: Parametric over opaque `PRFHandle n` + `PRFOpSpec` (`stepCost = ⟨13, 13⟩`, billing local round-2/3 PRF calls honestly). `feistelTightParamSubmission` strictly dominates `feistelCoarseParamSubmission` for every $q \ge 1$ (`feistelLeaderboard_tight_dominates_coarse`).
+- **ElGamal Multi-Message `IND-CPA-Pub` Leaderboard**: Parametric over opaque `GroupHandle` + `GroupOpSpec G` billing every `mul` and `pow` under `groupATCostModel G`. `elGamalHybridParamSubmission` (weight $2q$, $\delta = 0$, `stepCost = ⟨73, 135⟩`) and `elGamalTightParamSubmission` (weight $2$, $\delta = 1/|G|$, `stepCost = ⟨145, 267⟩`) form a **machine-checked Pareto frontier** for every $q \ge 2$ (`elGamalLeaderboard_pareto_frontier`), where Hybrid wins the Bernstein–Lange score at small $q$ and Tight wins at large $q$. Run `lake exe constructive_crypto_test` to print live ranked tables.
 
 ---
 

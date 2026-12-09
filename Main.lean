@@ -236,32 +236,39 @@ private def testTightElGamalIndCpaPub : IO Unit := do
 
 /-! ## Test 7: Live Verified Constructive Proof Leaderboards -/
 
-/-- Dummy 16-bit PRF used purely to instantiate the parameterized Feistel leaderboard challenge. -/
-private def benchPRF16 : PRF (BitVec 16) (BitVec 16) (BitVec 16) where
-  eval k x := x ^^^ k
+/-- Dummy 16-bit PRF instance used to instantiate the parametric Feistel leaderboard challenge. -/
+private def benchPRF16Inst : PRFInst 16 where
+  Key       := BitVec 16
+  sampleKey := inferInstance
+  F         := { eval := fun k x => x ^^^ k }
+
+/-- Concrete order-11 `PrimeGroupInst` used to instantiate the parametric ElGamal leaderboard challenge. -/
+private def benchGroup11Inst : PrimeGroupInst where
+  G   := AddCyclicGroup 10
+  grp := inferInstance
 
 private def testVerifiedLeaderboards : IO Unit := do
-  -- Leaderboard 1: 3-Round Luby–Rackoff Feistel (n = 16, q = 32)
-  let fTight  := (feistelTightSubmission benchPRF16 32).metrics
-  let fCoarse := (feistelCoarseSubmission benchPRF16 32).metrics
+  -- Leaderboard 1: 3-Round Luby–Rackoff Feistel (n = 16, q = 32, parametric over PRFHandle)
+  let fTight  := (feistelTightParamSubmission 16 32).metrics benchPRF16Inst
+  let fCoarse := (feistelCoarseParamSubmission 16 32).metrics benchPRF16Inst
   let fEntries := [fTight, fCoarse]
   assertCheck "Feistel Leaderboard: Tight strictly dominates Coarse (Pareto frontier size = 1)"
     (fTight.dominates fCoarse && !(fCoarse.dominates fTight) && (paretoFrontier fEntries).length == 1)
   IO.println ""
-  IO.println (renderLeaderboard "3-Round Luby-Rackoff Feistel (n=16, q=32)" ⟨200, 400⟩ ((1 : Rat) / 10) fEntries)
+  IO.println (renderLeaderboard "3-Round Luby-Rackoff Feistel (n=16, q=32, opaque PRFOp)" ⟨200, 400⟩ ((1 : Rat) / 10) fEntries)
 
-  -- Leaderboard 2A: ElGamal Multi-Message IND-CPA-Pub (|G|=11, q=2) — small q favors Hybrid!
-  let eHyb2   := (elGamalHybridSubmission (AddCyclicGroup 10) 2 (by decide)).metrics
-  let eTight2 := (elGamalTightSubmission (AddCyclicGroup 10) 2).metrics
+  -- Leaderboard 2A: ElGamal Multi-Message IND-CPA-Pub (|G|=11, q=2, parametric over GroupHandle) — small q favors Hybrid!
+  let eHyb2   := (elGamalHybridParamSubmission 2 (by decide)).metrics benchGroup11Inst
+  let eTight2 := (elGamalTightParamSubmission 2).metrics benchGroup11Inst
   let eEntries2 := [eHyb2, eTight2]
   assertCheck "ElGamal Leaderboard (q=2): genuine Pareto frontier (size = 2)"
     (!(eHyb2.dominates eTight2) && !(eTight2.dominates eHyb2) && (paretoFrontier eEntries2).length == 2)
   IO.println ""
   IO.println (renderLeaderboard "ElGamal IND-CPA-Pub (|G|=11, q=2, small-q regime)" ⟨50, 50⟩ ((1 : Rat) / 2) eEntries2)
 
-  -- Leaderboard 2B: ElGamal Multi-Message IND-CPA-Pub (|G|=11, q=64) — large q strongly favors Tight!
-  let eHyb64   := (elGamalHybridSubmission (AddCyclicGroup 10) 64 (by decide)).metrics
-  let eTight64 := (elGamalTightSubmission (AddCyclicGroup 10) 64).metrics
+  -- Leaderboard 2B: ElGamal Multi-Message IND-CPA-Pub (|G|=11, q=64, parametric over GroupHandle) — large q strongly favors Tight!
+  let eHyb64   := (elGamalHybridParamSubmission 64 (by decide)).metrics benchGroup11Inst
+  let eTight64 := (elGamalTightParamSubmission 64).metrics benchGroup11Inst
   let eEntries64 := [eHyb64, eTight64]
   assertCheck "ElGamal Leaderboard (q=64): genuine Pareto frontier (size = 2)"
     (!(eHyb64.dominates eTight64) && !(eTight64.dominates eHyb64) && (paretoFrontier eEntries64).length == 2)
