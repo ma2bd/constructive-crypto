@@ -12,7 +12,7 @@ open Verso.Genre Manual
 
 set_option pp.rawOnError true
 
-#doc (Manual) "ConstructiveCrypto: Constructive Reduction Proofs in Lean 4" =>
+#doc (Manual) "Constructive Reduction Proofs in Lean 4" =>
 
 %%%
 shortTitle := "ConstructiveCrypto"

@@ -7,7 +7,7 @@ open ConstructiveCrypto.Examples
 
 set_option pp.rawOnError true
 
-#doc (Manual) "Bernstein–Lange B.4 / B.6 / B.7 Showcases & Runtime Tests" =>
+#doc (Manual) "Bernstein-Lange Showcases and Runtime Tests" =>
 
 %%%
 shortTitle := "B.4 / B.6 / B.7 Showcases"
@@ -17,7 +17,9 @@ Beyond Hopscotch parity, `ConstructiveCrypto/Examples/Showcases/` directly showc
 distinguishing features of Bernstein–Lange (2012/318) Appendices B.7, B.6, and B.4, backed by live
 executable runtime tests in `Main.lean`.
 
-# Showcase 1 (Appendix B.7): `E_k ∘ H` MAC with Fixed Unkeyed Hash (`HashThenPrfMac.lean`)
+# Hash-then-PRF MAC with Fixed Unkeyed Hash
+
+Source: [`ConstructiveCrypto/Examples/Showcases/HashThenPrfMac.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Showcases/HashThenPrfMac.lean) (Bernstein–Lange Appendix B.7).
 
 In Bernstein–Lange Appendix B.7, a reduction from `E_k ∘ H` (hash-then-PRF MAC) to PRF security of
 `E` and collision resistance of a *single fixed unkeyed hash function* `H : FixedHash Msg Digest`
@@ -45,7 +47,9 @@ zero-`Classical.choice` programs:
 
 {docstring hashThenPrfMac_winProof}
 
-# Showcase 2 (Appendix B.6): Statistical Closeness & Pluggable Cost Models (`StatisticalAndCostShowcase.lean`)
+# Statistical Closeness and Pluggable Cost Models
+
+Source: [`ConstructiveCrypto/Examples/Showcases/StatisticalAndCostShowcase.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Showcases/StatisticalAndCostShowcase.lean) (Bernstein–Lange Appendix B.6).
 
 Demonstrates both halves of Appendix B.6:
 1. *Quantitative Statistical Hop (`zeroAvoidance_obsClose`)*: proves via `StatisticalCoupling`
@@ -64,7 +68,9 @@ Demonstrates both halves of Appendix B.6:
 
 {docstring lengthTriplingPRG_ramCostBound}
 
-# Showcase 3 (Appendix B.4): Randomized Printer Lifting (`B4PrinterShowcase.lean`)
+# Randomized Printer Lifting Showcases
+
+Source: [`ConstructiveCrypto/Examples/Showcases/B4PrinterShowcase.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Showcases/B4PrinterShowcase.lean) (Bernstein–Lange Appendix B.4).
 
 Applies our generic B.4 printer-lifting theorems directly to real compiled proofs:
 * `b4_elGamal_printer_lifting`: lifts the composed ElGamal `IND-CPA-Pub → DDH` proof to any
@@ -77,7 +83,9 @@ Applies our generic B.4 printer-lifting theorems directly to real compiled proof
 
 {docstring b4_etm_overall_lifting}
 
-# Executable Smoke Tests (`Main.lean`)
+# Executable Smoke Tests
+
+Source: [`Main.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/Main.lean).
 
 Running `lake exe constructive_crypto_test` executes four end-to-end runtime verification suites
 using `AdvComp.exec` + `StdGen` and cross-checks exact rational distributions (`Dist.probBool`):

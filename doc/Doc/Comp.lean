@@ -12,7 +12,7 @@ open ConstructiveCrypto
 
 set_option pp.rawOnError true
 
-#doc (Manual) "Computable Programs, Distributions, and Reductions" =>
+#doc (Manual) "Computable Programs and Reductions" =>
 
 %%%
 shortTitle := "Comp & Reductions"
@@ -23,14 +23,18 @@ finite rational distribution semantics. Keeping the syntactic program layer (`Co
 `RedComp`, `OracleReduction`, `WinReduction`, `RedFamily`) strictly free of semantic distributions
 ensures that every extracted attack program compiles and executes without `Classical.choice`.
 
-# Extended Natural Numbers (`ConstructiveCrypto/Comp/ENat.lean`)
+# Extended Natural Numbers
+
+Defined in [`ConstructiveCrypto/Comp/ENat.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Comp/ENat.lean).
 
 Query bounds range over `ENat` (`ofNat n` for bounded-query reductions and `top` for unbounded
 query complexity), supporting addition, order, and monotonicity.
 
 {docstring ENat}
 
-# Exact Finite Rational Distributions (`ConstructiveCrypto/Comp/Dist.lean`)
+# Exact Finite Rational Distributions
+
+Defined in [`ConstructiveCrypto/Comp/Dist.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Comp/Dist.lean).
 
 `Dist α` represents a finite discrete probability distribution over `α` with exact rational weights
 (`Rat`), normalized so that all weights are non-negative and sum to `1`. No Mathlib measure theory
@@ -54,7 +58,9 @@ or real analysis is required: every probability and advantage is an exact comput
 
 {docstring Dist.uniformBitVec}
 
-# Free Oracle Computation Monad (`ConstructiveCrypto/Comp/Comp.lean`)
+# Free Oracle Computation Monad
+
+Defined in [`ConstructiveCrypto/Comp/Comp.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Comp/Comp.lean).
 
 `Comp O α` is the free monad over an oracle interface `O : OracleSpec I`. Every program is a finite
 decision tree whose leaves return outputs and whose internal nodes make oracle calls with typed
@@ -70,7 +76,9 @@ continuations.
 
 {docstring Comp.QueryLe}
 
-# Explicit Finite Randomness (`ConstructiveCrypto/Comp/Rand.lean`)
+# Explicit Finite Randomness
+
+Defined in [`ConstructiveCrypto/Comp/Rand.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Comp/Rand.lean).
 
 All randomness in executable adversaries and reductions goes through `RandOp.uniformFin`, which has
 both an exact semantic interpretation (`RandSpec.toDist`) and a runnable `StdGen` sampler
@@ -89,7 +97,9 @@ both an exact semantic interpretation (`RandSpec.toDist`) and a runnable `StdGen
 
 {docstring ComputableSample.uniformDist}
 
-# Oracles, Adversaries, and Runtime Execution (`ConstructiveCrypto/Comp/OracleImpl.lean`)
+# Oracles Adversaries and Runtime Execution
+
+Defined in [`ConstructiveCrypto/Comp/OracleImpl.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Comp/OracleImpl.lean).
 
 An `OracleImpl O` pairs a state type, an initial distribution, and a stateful probabilistic query
 handler in `RState`. Adversaries (`AdvComp Op O Out`) interact with three effect families: oracle
@@ -116,7 +126,9 @@ queries, explicit finite randomness, and typed primitive operations `Op`. Reduct
 
 {docstring RedComp}
 
-# Stateful Oracle Reductions & Dual Action (`ConstructiveCrypto/Comp/Reduction.lean`)
+# Stateful Oracle Reductions and Dual Action
+
+Defined in [`ConstructiveCrypto/Comp/Reduction.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Comp/Reduction.lean).
 
 An `OracleReduction Op O₁ O₂` acts dually:
 * *Semantically on oracles* (`OracleReduction.apply`): transforms an inner oracle `o : OracleImpl O₁`
@@ -147,7 +159,9 @@ winning/search games and combined hybrid reductions.
 
 {docstring WinReduction.applyToAdv}
 
-# Reduction Families & Hybrid Combination (`ConstructiveCrypto/Comp/RedFamily.lean`)
+# Reduction Families and Hybrid Combination
+
+Defined in [`ConstructiveCrypto/Comp/RedFamily.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Comp/RedFamily.lean).
 
 A `RedFamily Op O₁ O₂` is a finite indexed family of `OrientedReduction`s compiled from a
 multi-step hybrid proof tree. Calling `RedFamily.combine` yields a *single* computable

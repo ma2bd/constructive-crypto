@@ -15,7 +15,9 @@ shortTitle := "Tactics & Audit"
 Layer 5 provides Hopscotch-parity game-hopping proof automation together with compile-time and
 whole-repository constructivity auditing.
 
-# Game-Hopping Tactics (`ConstructiveCrypto/Tactic/GameHopping.lean`)
+# Game-Hopping Tactics
+
+Defined in [`ConstructiveCrypto/Tactic/GameHopping.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Tactic/GameHopping.lean).
 
 All proof-tree construction tactics build genuine `IndProof` terms in `Type`—never erasing
 computational witness data into `Prop`:
@@ -41,7 +43,15 @@ computational witness data into `Prop`:
 
 {docstring IndProof.reductionTop}
 
-# Constructivity Auditing (`#audit_constructive` and `Audit.lean`)
+# Constructivity Auditing
+
+Implemented via `#audit_constructive` in [`ConstructiveCrypto/Tactic/GameHopping.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Tactic/GameHopping.lean) and the whole-library script [`Audit.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/Audit.lean).
+
+While Lean 4's compiler already rejects `Classical.choice` in computationally relevant positions of
+non-`noncomputable` definitions, checking the full kernel axiom closure catches two subtle failure
+modes: definitions that silently become `noncomputable` inside a `noncomputable section` (where
+`Classical.choose` would be accepted), and helper proofs or classical `Decidable` instances leaking
+`Classical.choice` into a reduction's dependency closure.
 
 Lean 4 core's `Rat.add` and `Rat.mul` use `Classical.choice` internally for coprime proofs in
 `Init.Data.Rat.Basic`. Consequently, semantic distribution calculations (`Dist`) mention

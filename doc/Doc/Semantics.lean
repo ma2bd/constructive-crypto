@@ -8,7 +8,7 @@ open ConstructiveCrypto
 
 set_option pp.rawOnError true
 
-#doc (Manual) "Games, Observational Closeness, and Until-Bad" =>
+#doc (Manual) "Games Observational Closeness and Until-Bad" =>
 
 %%%
 shortTitle := "Semantics & ObsClose"
@@ -19,7 +19,9 @@ distinguishing advantages, quantitative observational closeness (`ObsClose`), de
 probabilistic state-abstraction lemmas, quantitative statistical couplings, and the Fundamental
 Lemma of Game-Playing (`UntilBadSpec` / `BadEventCoupling`).
 
-# Indistinguishability and Winning Games (`ConstructiveCrypto/Semantics/Game.lean`)
+# Indistinguishability and Winning Games
+
+Defined in [`ConstructiveCrypto/Semantics/Game.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Semantics/Game.lean).
 
 `IndGame O` pairs a left and right `OracleImpl O`; `WinGame O Out` pairs an `OracleImpl O` with a
 decidable winning predicate `win : Out → impl.stateType → Bool` (capturing EUF-CMA, collision
@@ -39,7 +41,9 @@ resistance of fixed unkeyed hashes, and general search games).
 
 {docstring winRedFamilyWeightedAdv}
 
-# Quantitative Closeness & Abstractions (`ConstructiveCrypto/Semantics/ObsClose.lean`)
+# Quantitative Closeness and Abstractions
+
+Defined in [`ConstructiveCrypto/Semantics/ObsClose.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Semantics/ObsClose.lean).
 
 `ObsClose o₁ o₂ q_b δ` asserts that every `q_b`-query distinguisher has unsigned advantage at most
 `δ` between `o₁` and `o₂`. Observational equivalence (`ObsEq`, `ObsEqBounded`) is the special case
@@ -72,7 +76,9 @@ resistance of fixed unkeyed hashes, and general search games).
 
 {docstring obsClose_of_statisticalCoupling}
 
-# Identical-Until-Bad & Fundamental Lemma (`ConstructiveCrypto/Semantics/UntilBad.lean`)
+# Identical-Until-Bad and Fundamental Lemma
+
+Defined in [`ConstructiveCrypto/Semantics/UntilBad.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Semantics/UntilBad.lean).
 
 When two games agree identically until a bad event triggers (as in Encrypt-then-MAC IND-CCA where
 the decryption oracle rejects forged ciphertexts unless the adversary breaks MAC unforgeability),

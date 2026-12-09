@@ -7,7 +7,7 @@ open ConstructiveCrypto
 
 set_option pp.rawOnError true
 
-#doc (Manual) "Cost Models (B.6) and Printer Lifting (B.4)" =>
+#doc (Manual) "Cost Models and Printer Lifting" =>
 
 %%%
 shortTitle := "Cost & B.4 Lifting"
@@ -22,7 +22,9 @@ Layer 4 directly mechanizes Appendices B.6 and B.4 of Bernstein–Lange (2012/31
   precomputation / algorithm generators), yielding both expected-unsigned and overall advantage
   bounds (`b4_lift_ind_expected_unsigned` and `b4_lift_ind_overall`).
 
-# Resource Algebras & Cost Composition (`ConstructiveCrypto/Cost/ResourceAlgebra.lean`)
+# Resource Algebras and Cost Composition
+
+Defined in [`ConstructiveCrypto/Cost/ResourceAlgebra.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Cost/ResourceAlgebra.lean).
 
 `ResourceAlgebra R` axiomatizes sequential composition (`seq`), unit cost (`zero`), and a preorder
 (`le`) respecting monotonicity. `CostModel OpI O_I R` assigns costs to oracle calls, randomness
@@ -51,7 +53,9 @@ families.
 
 {docstring redFamily_combine_costBound}
 
-# Bernstein–Lange Appendix B.4: Printer Lifting (`ConstructiveCrypto/Cost/ConstructivityB4.lean`)
+# Randomized Printer Lifting
+
+Defined in [`ConstructiveCrypto/Cost/ConstructivityB4.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Cost/ConstructivityB4.lean) (Bernstein–Lange Appendix B.4).
 
 In Bernstein–Lange Appendix B.4, an attack is a randomized *printer* `B : Printer (AdvComp Op O Bool)`
 that draws a distribution over concrete adversaries (modeling precomputation, random choices, or

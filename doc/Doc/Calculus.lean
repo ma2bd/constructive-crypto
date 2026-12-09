@@ -20,7 +20,9 @@ Layer 3 is the heart of `ConstructiveCrypto`: proof trees (`IndProof` and `WinPr
 (`compileInd`, `compileWin`) while guaranteeing machine-checked computational soundness and
 Bernstein–Lange constructive disjunction!
 
-# Assumption Suites (`ConstructiveCrypto/Calculus/Assumptions.lean`)
+# Assumption Suites
+
+Defined in [`ConstructiveCrypto/Calculus/Assumptions.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Calculus/Assumptions.lean).
 
 A proof can depend simultaneously on a family of indistinguishability assumptions (`IndAssumptions`)
 and a family of winning-game assumptions (`WinAssumptions`), composed cleanly via `oplus`.
@@ -41,7 +43,9 @@ and a family of winning-game assumptions (`WinAssumptions`), composed cleanly vi
 
 {docstring WinAssumptions.oplus}
 
-# Proof Trees & Modular Substitution (`ConstructiveCrypto/Calculus/ProofTree.lean`)
+# Proof Trees and Modular Substitution
+
+Defined in [`ConstructiveCrypto/Calculus/ProofTree.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Calculus/ProofTree.lean).
 
 `IndProof` supports:
 * Quantitative observational closeness (`obsClose`, with `ofObsEq` and `ofObsEqBounded` shorthands),
@@ -68,7 +72,9 @@ and a family of winning-game assumptions (`WinAssumptions`), composed cleanly vi
 
 {docstring WinProof}
 
-# Reduction Compilation (`ConstructiveCrypto/Calculus/Compile.lean`)
+# Reduction Compilation
+
+Defined in [`ConstructiveCrypto/Calculus/Compile.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Calculus/Compile.lean).
 
 `compileInd` traverses an `IndProof` tree and produces an `IndReductionBundle`: a `RedFamily` for
 every indistinguishability assumption `j`, a `WinRedFamily` for every winning-game assumption `ℓ`,
@@ -90,7 +96,9 @@ compilation for `WinProof`.
 
 {docstring compileWin}
 
-# Soundness and Constructive Disjunction (`ConstructiveCrypto/Calculus/Soundness.lean`)
+# Soundness and Constructive Disjunction
+
+Defined in [`ConstructiveCrypto/Calculus/Soundness.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Calculus/Soundness.lean).
 
 Every compiled `IndReductionBundle` satisfies:
 1. *Exact Signed Identity (`computationalSoundness_ind_exact`)*: the signed distinguishing

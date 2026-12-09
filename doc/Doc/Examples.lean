@@ -20,7 +20,9 @@ IND-CPA-Pub chain, multi-assumption Encrypt-then-MAC IND-CCA with constructive I
 and the non-constant-depth GGM PRF construction. Every standalone reduction (`*_red`) passes
 `#audit_constructive` with *zero `Classical.choice`*.
 
-# 1. Length-Tripling PRG (`LengthTriplingPRGSecure.lean`)
+# Length-Tripling PRG
+
+Source: [`ConstructiveCrypto/Examples/Proofs/LengthTriplingPRGSecure.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Proofs/LengthTriplingPRGSecure.lean).
 
 Stretches a length-doubling PRG `G : PRG l l` to `lengthTriplingPRG G : PRG l (l + l)` via a
 2-branch hybrid reduction (`lengthTriplingPRG_red`, weight `2`), giving the exact identity
@@ -32,7 +34,9 @@ Stretches a length-doubling PRG `G : PRG l l` to `lengthTriplingPRG G : PRG l (l
 
 {docstring lengthTriplingPRG_security}
 
-# 2. Double Symmetric Encryption (`OTUCInnerImpliesOTUCDouble.lean`)
+# Double Symmetric Encryption
+
+Source: [`ConstructiveCrypto/Examples/Proofs/OTUCInnerImpliesOTUCDouble.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Proofs/OTUCInnerImpliesOTUCDouble.lean).
 
 Proves that composing an inner `OTUC`-secure symmetric encryption scheme with any outer encryption
 scheme preserves one-time uniform ciphertexts (`otucDouble_red`, weight `1`, zero axioms `[]`).
@@ -43,7 +47,9 @@ scheme preserves one-time uniform ciphertexts (`otucDouble_red`, weight `1`, zer
 
 {docstring otucDouble_security}
 
-# 3. IND-CPA-Rand implies IND-CPA (`IndCpaRandImpliesIndCpa.lean`)
+# IND-CPA-Rand Implies IND-CPA
+
+Source: [`ConstructiveCrypto/Examples/Proofs/IndCpaRandImpliesIndCpa.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Proofs/IndCpaRandImpliesIndCpa.lean).
 
 Reduces Left-or-Right IND-CPA to Real-or-Random IND-CPA-Rand via a 2-branch reduction
 (`indCpaRand_to_indCpa_red`, weight `2`).
@@ -54,7 +60,9 @@ Reduces Left-or-Right IND-CPA to Real-or-Random IND-CPA-Rand via a 2-branch redu
 
 {docstring indCpaRand_to_indCpa_security}
 
-# 4. OTUC-Pub implies One-Time Secrecy (`OTUCPubImpliesOneTimeSecrecy.lean`)
+# OTUC-Pub Implies One-Time Secrecy
+
+Source: [`ConstructiveCrypto/Examples/Proofs/OTUCPubImpliesOneTimeSecrecy.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Proofs/OTUCPubImpliesOneTimeSecrecy.lean).
 
 Reduces public-key One-Time Secrecy to public-key One-Time Uniform Ciphertexts
 (`otucPub_to_ots_red`, weight `2`).
@@ -65,7 +73,9 @@ Reduces public-key One-Time Secrecy to public-key One-Time Uniform Ciphertexts
 
 {docstring otucPub_to_ots_security}
 
-# 5. DDH implies ElGamal OTUC-Pub (`DDHImpliesElGamalOTUCPub.lean`)
+# DDH Implies ElGamal OTUC-Pub
+
+Source: [`ConstructiveCrypto/Examples/Proofs/DDHImpliesElGamalOTUCPub.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Proofs/DDHImpliesElGamalOTUCPub.lean).
 
 Proves that ElGamal over any computable `FiniteCyclicGroup G` achieves One-Time Uniform Ciphertexts
 from Decisional Diffie–Hellman (`ddh_elGamal_otuc_red`, weight `1`, zero axioms `[]`), using the
@@ -77,7 +87,9 @@ bijection lemma `FiniteCyclicGroup.uniformDist_mul_left`.
 
 {docstring ddh_elGamal_otuc_security}
 
-# 6. One-Time Secrecy implies Multi-Message IND-CPA-Pub (`OneTimeSecrecyImpliesIndCPAPub.lean`)
+# One-Time Secrecy Implies IND-CPA-Pub
+
+Source: [`ConstructiveCrypto/Examples/Proofs/OneTimeSecrecyImpliesIndCPAPub.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Proofs/OneTimeSecrecyImpliesIndCPAPub.lean).
 
 Uses a `q`-step indexed hybrid (`IndProof.hybrid`) to lift public-key One-Time Secrecy to
 `q`-query multi-message IND-CPA-Pub (`ots_to_indCpaPub_red`, weight `q`).
@@ -88,7 +100,9 @@ Uses a `q`-step indexed hybrid (`IndProof.hybrid`) to lift public-key One-Time S
 
 {docstring ots_to_indCpaPub_security}
 
-# 7. Composed End-to-End ElGamal IND-CPA-Pub (`DDHImpliesElGamalIndCPAPub.lean`)
+# Composed ElGamal IND-CPA-Pub from DDH
+
+Source: [`ConstructiveCrypto/Examples/Proofs/DDHImpliesElGamalIndCPAPub.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Proofs/DDHImpliesElGamalIndCPAPub.lean).
 
 Composes proofs 5, 4, and 6 *purely at the proof-tree level* using `IndProof.subst`—extracting the
 single `2 * q`-branch DDH attack `ddh_elGamal_indCpaPub_red` with exact advantage factor `2 * q`.
@@ -99,7 +113,9 @@ single `2 * q`-branch DDH attack `ddh_elGamal_indCpaPub_red` with exact advantag
 
 {docstring ddh_elGamal_indCpaPub_security}
 
-# 8. Encrypt-then-MAC IND-CCA (`EncryptThenMacIndCca.lean`)
+# Encrypt-then-MAC IND-CCA
+
+Source: [`ConstructiveCrypto/Examples/Proofs/EncryptThenMacIndCca.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Proofs/EncryptThenMacIndCca.lean).
 
 Multi-assumption reduction combining an indistinguishability assumption (`IND-CPA-Rand` for the
 symmetric cipher) and a winning-game assumption (`sUF-CMA` for the MAC) via constructive
@@ -114,7 +130,9 @@ Identical-Until-Bad (`IndProof.untilBad`). Compiles into two explicit attacks: `
 
 {docstring etm_indCca_security}
 
-# 9. Non-Constant-Depth GGM PRF from PRG (`GGMSecurePRF.lean`)
+# Non-Constant-Depth GGM PRF from PRG
+
+Source: [`ConstructiveCrypto/Examples/Proofs/GGMSecurePRF.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Proofs/GGMSecurePRF.lean).
 
 Goldreich–Goldwasser–Micali binary-tree PRF of depth `κ` built from a length-doubling PRG `G`.
 Demonstrates nested modular hybrid composition: a `q`-step hybrid lifts single-sample `SecurePRG`
