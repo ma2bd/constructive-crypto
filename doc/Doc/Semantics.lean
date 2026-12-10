@@ -1,11 +1,11 @@
 import VersoManual
-import ConstructiveCrypto.Semantics.Game
-import ConstructiveCrypto.Semantics.ObsClose
-import ConstructiveCrypto.Semantics.UntilBad
-import ConstructiveCrypto.Semantics.HCoeff
+import ConstructiveReductions.Semantics.Game
+import ConstructiveReductions.Semantics.ObsClose
+import ConstructiveReductions.Semantics.UntilBad
+import ConstructiveReductions.Semantics.HCoeff
 
 open Verso.Genre Manual
-open ConstructiveCrypto
+open ConstructiveReductions
 
 set_option pp.rawOnError true
 
@@ -23,7 +23,7 @@ transcript-ratio method (`HCoeffSpec` / `obsClose_of_hCoeff`).
 
 # Indistinguishability and Winning Games
 
-Defined in [`ConstructiveCrypto/Semantics/Game.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Semantics/Game.lean).
+Defined in [`ConstructiveReductions/Semantics/Game.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Semantics/Game.lean).
 
 `IndGame O` pairs a left and right `OracleImpl O`; `WinGame O Out` pairs an `OracleImpl O` with a
 decidable winning predicate `win : Out → impl.stateType → Bool` (capturing EUF-CMA, collision
@@ -45,7 +45,7 @@ resistance of fixed unkeyed hashes, and general search games).
 
 # Quantitative Closeness and Abstractions
 
-Defined in [`ConstructiveCrypto/Semantics/ObsClose.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Semantics/ObsClose.lean).
+Defined in [`ConstructiveReductions/Semantics/ObsClose.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Semantics/ObsClose.lean).
 
 `ObsClose o₁ o₂ q_b δ` asserts that every `q_b`-query distinguisher has unsigned advantage at most
 `δ` between `o₁` and `o₂`. Observational equivalence (`ObsEq`, `ObsEqBounded`) is the special case
@@ -87,7 +87,7 @@ Defined in [`ConstructiveCrypto/Semantics/ObsClose.lean`](https://github.com/ma2
 
 # Identical-Until-Bad and Fundamental Lemma
 
-Defined in [`ConstructiveCrypto/Semantics/UntilBad.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Semantics/UntilBad.lean).
+Defined in [`ConstructiveReductions/Semantics/UntilBad.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Semantics/UntilBad.lean).
 
 When two games agree identically until a bad event triggers (as in Encrypt-then-MAC IND-CCA where
 the decryption oracle rejects forged ciphertexts unless the adversary breaks MAC unforgeability),
@@ -104,7 +104,7 @@ packages it as an `UntilBadSpec` ready for `IndProof.untilBad`!
 
 # Patarin H-Coefficients Lemma
 
-Defined in [`ConstructiveCrypto/Semantics/HCoeff.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Semantics/HCoeff.lean).
+Defined in [`ConstructiveReductions/Semantics/HCoeff.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Semantics/HCoeff.lean).
 
 Patarin's H-Coefficients technique bounds the distinguishing advantage between `oReal` and `oIdeal`
 purely by analyzing query-answer transcripts `τ : Transcript O`. `runTranscript` records the exact

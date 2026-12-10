@@ -3,7 +3,7 @@ name: CI
 # Checks four invariants on every push and pull request:
 #   1. The Lean library, Hopscotch-parity proofs, B.4/B.6/B.7 showcases, and test binary build
 #      with zero warnings (`weak.warningAsError := true` in `lakefile.lean`).
-#   2. Executable reduction smoke tests (`lake exe constructive_crypto_test`) pass.
+#   2. Executable reduction smoke tests (`lake exe constructive_reductions_test`) pass.
 #   3. `Audit.lean` verifies zero `sorryAx`/`Lean.ofReduceBool`/`Lean.trustCompiler` anywhere and
 #      zero `Classical.choice` across the entire executable reduction layer.
 #   4. The sibling Verso manual (`doc/`) builds with zero warnings and `allowMissing = false`,
@@ -35,10 +35,10 @@ jobs:
       - name: Build Lean library, proofs, showcases, and test binary (zero warnings)
         uses: leanprover/lean-action@v1
         with:
-          build-args: ConstructiveCrypto constructive_crypto_test
+          build-args: ConstructiveReductions constructive_reductions_test
 
       - name: Run executable reduction smoke tests
-        run: lake exe constructive_crypto_test
+        run: lake exe constructive_reductions_test
 
       - name: Run axiom and constructivity audit
         run: lake env lean Audit.lean

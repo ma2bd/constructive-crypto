@@ -1,12 +1,12 @@
 import VersoManual
-import ConstructiveCrypto.Calculus.Assumptions
-import ConstructiveCrypto.Calculus.ProofTree
-import ConstructiveCrypto.Calculus.Compile
-import ConstructiveCrypto.Calculus.Soundness
-import ConstructiveCrypto.Calculus.Composition
+import ConstructiveReductions.Calculus.Assumptions
+import ConstructiveReductions.Calculus.ProofTree
+import ConstructiveReductions.Calculus.Compile
+import ConstructiveReductions.Calculus.Soundness
+import ConstructiveReductions.Calculus.Composition
 
 open Verso.Genre Manual
-open ConstructiveCrypto
+open ConstructiveReductions
 
 set_option pp.rawOnError true
 
@@ -16,14 +16,14 @@ set_option pp.rawOnError true
 shortTitle := "Calculus & Soundness"
 %%%
 
-The Calculus Layer is the heart of `ConstructiveCrypto`: proof trees (`IndProof` and `WinProof`) live in
+The Calculus Layer is the heart of `ConstructiveReductions`: proof trees (`IndProof` and `WinProof`) live in
 `Type` (not `Prop`) so that every derivation *compiles* directly into explicit reduction families
 (`compileInd`, `compileWin`) while guaranteeing machine-checked computational soundness and
 Bernstein–Lange constructive disjunction!
 
 # Assumption Suites
 
-Defined in [`ConstructiveCrypto/Calculus/Assumptions.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Calculus/Assumptions.lean).
+Defined in [`ConstructiveReductions/Calculus/Assumptions.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Calculus/Assumptions.lean).
 
 A proof can depend simultaneously on a family of indistinguishability assumptions (`IndAssumptions`)
 and a family of winning-game assumptions (`WinAssumptions`), composed cleanly via `oplus`.
@@ -46,7 +46,7 @@ and a family of winning-game assumptions (`WinAssumptions`), composed cleanly vi
 
 # Proof Trees and Modular Substitution
 
-Defined in [`ConstructiveCrypto/Calculus/ProofTree.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Calculus/ProofTree.lean).
+Defined in [`ConstructiveReductions/Calculus/ProofTree.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Calculus/ProofTree.lean).
 
 `IndProof` supports:
 * Quantitative observational closeness (`obsClose`, with `ofObsEq` and `ofObsEqBounded` shorthands),
@@ -75,7 +75,7 @@ Defined in [`ConstructiveCrypto/Calculus/ProofTree.lean`](https://github.com/ma2
 
 # Reduction Compilation
 
-Defined in [`ConstructiveCrypto/Calculus/Compile.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Calculus/Compile.lean).
+Defined in [`ConstructiveReductions/Calculus/Compile.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Calculus/Compile.lean).
 
 `compileInd` traverses an `IndProof` tree and produces an `IndReductionBundle`: a `ReductionFamily` for
 every indistinguishability assumption `j`, a `WinReductionFamily` for every winning-game assumption `ℓ`,
@@ -99,7 +99,7 @@ compilation for `WinProof`.
 
 # Soundness and Constructive Disjunction
 
-Defined in [`ConstructiveCrypto/Calculus/Soundness.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Calculus/Soundness.lean).
+Defined in [`ConstructiveReductions/Calculus/Soundness.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Calculus/Soundness.lean).
 
 Every compiled `IndReductionBundle` satisfies:
 1. *Exact Signed Identity (`computationalSoundness_ind_exact`)*: the signed distinguishing
@@ -124,9 +124,9 @@ Every compiled `IndReductionBundle` satisfies:
 
 # Composable Resources and Framing
 
-Defined in [`ConstructiveCrypto/Calculus/Composition.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Calculus/Composition.lean).
+Defined in [`ConstructiveReductions/Calculus/Composition.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Calculus/Composition.lean).
 
-Bridges `ConstructiveCrypto`'s game-hopping calculus to Maurer's Constructive Cryptography (CC /
+Bridges `ConstructiveReductions`'s game-hopping calculus to Maurer's Constructive Cryptography (CC /
 CryptHOL) and State-Separating Proofs (SSProve) with zero `Classical.choice` overhead:
 
 * *Parallel resource product (`SumSpec`, `parOracle`)*: composes two stateful `OracleImpl`

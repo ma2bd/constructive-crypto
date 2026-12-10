@@ -1,14 +1,14 @@
-import ConstructiveCrypto
+import ConstructiveReductions
 import Lean
 
 /-!
-# ConstructiveCrypto Axiom & Constructivity Audit
+# ConstructiveReductions Axiom & Constructivity Audit
 
 Run with: `lake env lean Audit.lean`
 
 Verifies two invariants across the entire library:
 1. **Zero unsound / incomplete axioms everywhere**: no `sorryAx`, `Lean.ofReduceBool`,
-   or `Lean.trustCompiler` anywhere in `ConstructiveCrypto.*`.
+   or `Lean.trustCompiler` anywhere in `ConstructiveReductions.*`.
 2. **Zero `Classical.choice` in the executable reduction layer**: every syntactic program
    and reduction combinator (`Comp`, `AdversaryComp.exec`, `OracleReduction` syntactic combinators,
    `OrientedReduction`, `WinReduction`, `ReductionFamily`, `WinReductionFamily`, `combine`, and every
@@ -27,69 +27,69 @@ private def forbiddenConstructive : List Name :=
   [``Classical.choice, ``sorryAx, `Lean.ofReduceBool, `Lean.trustCompiler]
 
 private def syntacticOracleReductionNames : List Name :=
-  [ ``ConstructiveCrypto.OracleReduction.identity
-  , ``ConstructiveCrypto.OracleReduction.stateless
-  , ``ConstructiveCrypto.OracleReduction.liftAdversary
-  , ``ConstructiveCrypto.OracleReduction.lowerState
-  , ``ConstructiveCrypto.OracleReduction.applyToAdversaryWithState
-  , ``ConstructiveCrypto.OracleReduction.applyToAdversary
-  , ``ConstructiveCrypto.OracleReduction.mapState
-  , ``ConstructiveCrypto.OracleReduction.liftStateRight
-  , ``ConstructiveCrypto.OracleReduction.liftReductionThrough
-  , ``ConstructiveCrypto.OracleReduction.compose
-  , ``ConstructiveCrypto.OracleReduction.frameRight
-  , ``ConstructiveCrypto.OracleReduction.frameLeft
-  , ``ConstructiveCrypto.OracleReduction.liftAdvLeft
-  , ``ConstructiveCrypto.OracleReduction.liftAdvRight
-  , ``ConstructiveCrypto.OracleReduction.liftRedLeft
-  , ``ConstructiveCrypto.OracleReduction.liftRedRight
-  , ``ConstructiveCrypto.OracleReduction.parLeft
-  , ``ConstructiveCrypto.OracleReduction.parRight
-  , ``ConstructiveCrypto.OracleReduction.liftStateLeft
-  , ``ConstructiveCrypto.OracleReduction.par
+  [ ``ConstructiveReductions.OracleReduction.identity
+  , ``ConstructiveReductions.OracleReduction.stateless
+  , ``ConstructiveReductions.OracleReduction.liftAdversary
+  , ``ConstructiveReductions.OracleReduction.lowerState
+  , ``ConstructiveReductions.OracleReduction.applyToAdversaryWithState
+  , ``ConstructiveReductions.OracleReduction.applyToAdversary
+  , ``ConstructiveReductions.OracleReduction.mapState
+  , ``ConstructiveReductions.OracleReduction.liftStateRight
+  , ``ConstructiveReductions.OracleReduction.liftReductionThrough
+  , ``ConstructiveReductions.OracleReduction.compose
+  , ``ConstructiveReductions.OracleReduction.frameRight
+  , ``ConstructiveReductions.OracleReduction.frameLeft
+  , ``ConstructiveReductions.OracleReduction.liftAdvLeft
+  , ``ConstructiveReductions.OracleReduction.liftAdvRight
+  , ``ConstructiveReductions.OracleReduction.liftRedLeft
+  , ``ConstructiveReductions.OracleReduction.liftRedRight
+  , ``ConstructiveReductions.OracleReduction.parLeft
+  , ``ConstructiveReductions.OracleReduction.parRight
+  , ``ConstructiveReductions.OracleReduction.liftStateLeft
+  , ``ConstructiveReductions.OracleReduction.par
   ]
 
 private def isConstructiveTarget (n : Name) : Bool :=
   let s := n.toString
   syntacticOracleReductionNames.contains n ||
-  n == ``ConstructiveCrypto.AdversaryComp.exec ||
-  s.startsWith "ConstructiveCrypto.Comp." ||
-  s.startsWith "ConstructiveCrypto.OrientedReduction." ||
-  s.startsWith "ConstructiveCrypto.WinReduction." ||
-  s.startsWith "ConstructiveCrypto.ReductionFamily." ||
-  s.startsWith "ConstructiveCrypto.WinReductionFamily." ||
+  n == ``ConstructiveReductions.AdversaryComp.exec ||
+  s.startsWith "ConstructiveReductions.Comp." ||
+  s.startsWith "ConstructiveReductions.OrientedReduction." ||
+  s.startsWith "ConstructiveReductions.WinReduction." ||
+  s.startsWith "ConstructiveReductions.ReductionFamily." ||
+  s.startsWith "ConstructiveReductions.WinReductionFamily." ||
   s.endsWith "_red" ||
-  n == ``ConstructiveCrypto.feistel3OpCombined ||
-  n == ``ConstructiveCrypto.feistel3OpRed1 ||
-  n == ``ConstructiveCrypto.feistel3OpRed2 ||
-  n == ``ConstructiveCrypto.feistel3OpRed3 ||
-  n == ``ConstructiveCrypto.ddhTightParamCombined ||
-  n == ``ConstructiveCrypto.ddhTightZeroMemParamCombined ||
-  n == ``ConstructiveCrypto.ddhHybridParamCombined ||
-  n == ``ConstructiveCrypto.ddhTightParamRed ||
-  n == ``ConstructiveCrypto.ddhTightZeroMemParamRed ||
-  n == ``ConstructiveCrypto.ddhHybridParamStepRed ||
-  n == ``ConstructiveCrypto.elGamalParamScheme ||
-  n == ``ConstructiveCrypto.Examples.feistel3_red1 ||
-  n == ``ConstructiveCrypto.Examples.feistel3_red2 ||
-  n == ``ConstructiveCrypto.Examples.feistel3_red3 ||
-  n == ``ConstructiveCrypto.Examples.ddhTightRerandRed ||
-  n == ``ConstructiveCrypto.Examples.prfPadRed ||
-  n == ``ConstructiveCrypto.Examples.ddhToHashedElGamalROMRed ||
-  n == ``ConstructiveCrypto.Examples.multiUserHybridStepRed ||
-  n == ``ConstructiveCrypto.liftEmptyToAdversary ||
-  n == ``ConstructiveCrypto.liftEmptyToReduction ||
-  n == ``ConstructiveCrypto.ComputableOracleImpl.par ||
-  n == ``ConstructiveCrypto.Examples.authChannelComputable ||
-  n == ``ConstructiveCrypto.Examples.dhKEProtocol ||
-  n == ``ConstructiveCrypto.Examples.dhKESimulator ||
-  n == ``ConstructiveCrypto.Examples.ddhToKERed ||
-  n == ``ConstructiveCrypto.Examples.otpProtocol ||
-  n == ``ConstructiveCrypto.Examples.otpProtocolExt ||
-  n == ``ConstructiveCrypto.Examples.otpSimulator ||
-  n == ``ConstructiveCrypto.Examples.dhKESimulatorLifted ||
-  n == ``ConstructiveCrypto.Examples.dhSecChannelProtocol ||
-  n == ``ConstructiveCrypto.Examples.dhSecChannelSimulator
+  n == ``ConstructiveReductions.feistel3OpCombined ||
+  n == ``ConstructiveReductions.feistel3OpRed1 ||
+  n == ``ConstructiveReductions.feistel3OpRed2 ||
+  n == ``ConstructiveReductions.feistel3OpRed3 ||
+  n == ``ConstructiveReductions.ddhTightParamCombined ||
+  n == ``ConstructiveReductions.ddhTightZeroMemParamCombined ||
+  n == ``ConstructiveReductions.ddhHybridParamCombined ||
+  n == ``ConstructiveReductions.ddhTightParamRed ||
+  n == ``ConstructiveReductions.ddhTightZeroMemParamRed ||
+  n == ``ConstructiveReductions.ddhHybridParamStepRed ||
+  n == ``ConstructiveReductions.elGamalParamScheme ||
+  n == ``ConstructiveReductions.Examples.feistel3_red1 ||
+  n == ``ConstructiveReductions.Examples.feistel3_red2 ||
+  n == ``ConstructiveReductions.Examples.feistel3_red3 ||
+  n == ``ConstructiveReductions.Examples.ddhTightRerandRed ||
+  n == ``ConstructiveReductions.Examples.prfPadRed ||
+  n == ``ConstructiveReductions.Examples.ddhToHashedElGamalROMRed ||
+  n == ``ConstructiveReductions.Examples.multiUserHybridStepRed ||
+  n == ``ConstructiveReductions.liftEmptyToAdversary ||
+  n == ``ConstructiveReductions.liftEmptyToReduction ||
+  n == ``ConstructiveReductions.ComputableOracleImpl.par ||
+  n == ``ConstructiveReductions.Examples.authChannelComputable ||
+  n == ``ConstructiveReductions.Examples.dhKEProtocol ||
+  n == ``ConstructiveReductions.Examples.dhKESimulator ||
+  n == ``ConstructiveReductions.Examples.ddhToKERed ||
+  n == ``ConstructiveReductions.Examples.otpProtocol ||
+  n == ``ConstructiveReductions.Examples.otpProtocolExt ||
+  n == ``ConstructiveReductions.Examples.otpSimulator ||
+  n == ``ConstructiveReductions.Examples.dhKESimulatorLifted ||
+  n == ``ConstructiveReductions.Examples.dhSecChannelProtocol ||
+  n == ``ConstructiveReductions.Examples.dhSecChannelSimulator
 
 #eval show CoreM Unit from do
   let env ← getEnv
@@ -99,7 +99,7 @@ private def isConstructiveTarget (n : Name) : Bool :=
   let mut constructiveFailures : Array (Name × List Name) := #[]
   for (name, cinfo) in env.constants.toList do
     let s := name.toString
-    if s.startsWith "ConstructiveCrypto." && !name.isInternal then
+    if s.startsWith "ConstructiveReductions." && !name.isInternal then
       checkedAll := checkedAll + 1
       let axioms := (← Lean.collectAxioms name).toList
       let badGlobal := axioms.filter (fun ax => forbiddenGlobal.contains ax)

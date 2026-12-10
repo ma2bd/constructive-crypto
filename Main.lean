@@ -1,14 +1,14 @@
-import ConstructiveCrypto
+import ConstructiveReductions
 
 /-!
-# ConstructiveCrypto Executable Smoke Tests
+# ConstructiveReductions Executable Smoke Tests
 
 Runs compiled, 0-`Classical.choice` cryptographic reductions directly via `AdversaryComp.exec` + `StdGen`,
 and cross-checks exact rational advantages via `Dist.probBool` against our proved security theorems.
 -/
 
-open ConstructiveCrypto
-open ConstructiveCrypto.Examples
+open ConstructiveReductions
+open ConstructiveReductions.Examples
 
 private def assertCheck (label : String) (ok : Bool) : IO Unit := do
   if ok then
@@ -421,7 +421,7 @@ private def testCCSecureChannel : IO Unit := do
 
 /-- Entry point for executable reduction smoke tests. -/
 def main : IO Unit := do
-  IO.println "=== ConstructiveCrypto Executable Reduction Smoke Tests ==="
+  IO.println "=== ConstructiveReductions Executable Reduction Smoke Tests ==="
   testElGamalDDH
   testLengthTriplingPRG
   testHashThenPrfMacCollision

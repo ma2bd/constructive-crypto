@@ -1,8 +1,8 @@
 import VersoManual
-import ConstructiveCrypto.Leaderboard
+import ConstructiveReductions.Leaderboard
 
 open Verso.Genre Manual
-open ConstructiveCrypto
+open ConstructiveReductions
 
 set_option pp.rawOnError true
 
@@ -12,9 +12,9 @@ set_option pp.rawOnError true
 shortTitle := "Proof Leaderboards"
 %%%
 
-Source: [`ConstructiveCrypto/Leaderboard.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Leaderboard.lean).
+Source: [`ConstructiveReductions/Leaderboard.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Leaderboard.lean).
 
-Because every constructive reduction proof in `ConstructiveCrypto` produces an explicit, executable
+Because every constructive reduction proof in `ConstructiveReductions` produces an explicit, executable
 attack program, a concrete rational advantage bound `(w, δ)`, and a machine-checked `ResourceAlgebra`
 cost bound `(initCost, stepCost)`, competing proofs of the *same* cryptographic theorem can be
 objectively ranked on a *kernel-verified, cheat-proof leaderboard*—with zero self-reported numbers

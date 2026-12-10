@@ -1,9 +1,9 @@
 import VersoManual
-import ConstructiveCrypto.Examples.Showcases
+import ConstructiveReductions.Examples.Showcases
 
 open Verso.Genre Manual
-open ConstructiveCrypto
-open ConstructiveCrypto.Examples
+open ConstructiveReductions
+open ConstructiveReductions.Examples
 
 set_option pp.rawOnError true
 
@@ -13,13 +13,13 @@ set_option pp.rawOnError true
 shortTitle := "B.4 / B.6 / B.7 Showcases"
 %%%
 
-Beyond Hopscotch parity, `ConstructiveCrypto/Examples/Showcases/` directly showcases the three
+Beyond Hopscotch parity, `ConstructiveReductions/Examples/Showcases/` directly showcases the three
 distinguishing features of Bernstein–Lange (2012/318) Appendices B.7, B.6, and B.4, backed by live
 executable runtime tests in `Main.lean`.
 
 # Hash-then-PRF MAC with Fixed Unkeyed Hash
 
-Source: [`ConstructiveCrypto/Examples/Showcases/HashThenPrfMac.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Showcases/HashThenPrfMac.lean) (Bernstein–Lange Appendix B.7).
+Source: [`ConstructiveReductions/Examples/Showcases/HashThenPrfMac.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Examples/Showcases/HashThenPrfMac.lean) (Bernstein–Lange Appendix B.7).
 
 In Bernstein–Lange Appendix B.7, a reduction from `E_k ∘ H` (hash-then-PRF MAC) to PRF security of
 `E` and collision resistance of a *single fixed unkeyed hash function* `H : FixedHash Msg Digest`
@@ -49,7 +49,7 @@ zero-`Classical.choice` programs:
 
 # Statistical Closeness and Pluggable Cost Models
 
-Source: [`ConstructiveCrypto/Examples/Showcases/StatisticalAndCostShowcase.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Showcases/StatisticalAndCostShowcase.lean) (Bernstein–Lange Appendix B.6).
+Source: [`ConstructiveReductions/Examples/Showcases/StatisticalAndCostShowcase.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Examples/Showcases/StatisticalAndCostShowcase.lean) (Bernstein–Lange Appendix B.6).
 
 Demonstrates both halves of Appendix B.6:
 1. *Quantitative Statistical Hop (`zeroAvoidance_obsClose`)*: proves via `StatisticalCoupling`
@@ -70,7 +70,7 @@ Demonstrates both halves of Appendix B.6:
 
 # Randomized Printer Lifting Showcases
 
-Source: [`ConstructiveCrypto/Examples/Showcases/B4PrinterShowcase.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Showcases/B4PrinterShowcase.lean) (Bernstein–Lange Appendix B.4).
+Source: [`ConstructiveReductions/Examples/Showcases/B4PrinterShowcase.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Examples/Showcases/B4PrinterShowcase.lean) (Bernstein–Lange Appendix B.4).
 
 Applies our generic B.4 printer-lifting theorems directly to real compiled proofs:
 * `b4_elGamal_printer_lifting`: lifts the composed ElGamal `IND-CPA-Pub → DDH` proof to any
@@ -85,7 +85,7 @@ Applies our generic B.4 printer-lifting theorems directly to real compiled proof
 
 # Three-Round Luby-Rackoff Feistel Cipher
 
-Source: [`ConstructiveCrypto/Examples/Defs/PRP.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Defs/PRP.lean) and [`ConstructiveCrypto/Examples/Showcases/LubyRackoffFeistel.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Showcases/LubyRackoffFeistel.lean).
+Source: [`ConstructiveReductions/Examples/Defs/PRP.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Examples/Defs/PRP.lean) and [`ConstructiveReductions/Examples/Showcases/LubyRackoffFeistel.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Examples/Showcases/LubyRackoffFeistel.lean).
 
 Standard-model proof that a 3-round Luby–Rackoff Feistel network `feistel3 F` built from any
 pseudorandom function `F : PRF Key (BitVec n) (BitVec n)` is a secure pseudorandom permutation
@@ -120,7 +120,7 @@ pseudorandom function `F : PRF Key (BitVec n) (BitVec n)` is a secure pseudorand
 
 # Tight Weight-Two ElGamal Random-Self-Reducibility
 
-Source: [`ConstructiveCrypto/Examples/Showcases/ElGamalTightIndCpaPub.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Showcases/ElGamalTightIndCpaPub.lean).
+Source: [`ConstructiveReductions/Examples/Showcases/ElGamalTightIndCpaPub.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Examples/Showcases/ElGamalTightIndCpaPub.lean).
 
 Constructive proof of Bellare–Boldyreva–Micali random-self-reducibility for multi-message ElGamal
 `IND-CPA-Pub` over any `PrimeOrderCyclicGroup G` (valid for unbounded `.top` queries!):
@@ -143,9 +143,9 @@ Constructive proof of Bellare–Boldyreva–Micali random-self-reducibility for 
 
 # Randomized PRF-Pad via Patarin H-Coefficients
 
-Source: [`ConstructiveCrypto/Examples/Showcases/HCoeffPrfPad.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Showcases/HCoeffPrfPad.lean).
+Source: [`ConstructiveReductions/Examples/Showcases/HCoeffPrfPad.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Examples/Showcases/HCoeffPrfPad.lean).
 
-End-to-end showcase of `ConstructiveCrypto.Semantics.HCoeff` (`obsClose_of_hCoeff`) and
+End-to-end showcase of `ConstructiveReductions.Semantics.HCoeff` (`obsClose_of_hCoeff`) and
 zero-memory certification (`OracleReduction.PeakStateLe`) on randomized IV-PRF symmetric encryption
 `Enc_k(m; r) = (r, m ⊕ F_k(r))`:
 
@@ -173,7 +173,7 @@ zero-memory certification (`OracleReduction.PeakStateLe`) on randomized IV-PRF s
 
 # Composable DH Key Exchange and Secure Channel
 
-Source: [`ConstructiveCrypto/Examples/Showcases/CCSecureChannel.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Showcases/CCSecureChannel.lean).
+Source: [`ConstructiveReductions/Examples/Showcases/CCSecureChannel.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Examples/Showcases/CCSecureChannel.lean).
 
 End-to-end Maurer Constructive Cryptography (CC) / SSProve composition showcase turning two
 independent authentic channels `AuthKE ‖ AuthMsg` into an ideal confidential authentic channel
@@ -217,9 +217,9 @@ independent authentic channels `AuthKE ‖ AuthMsg` into an ideal confidential a
 
 # Executable Smoke Tests
 
-Source: [`Main.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/Main.lean).
+Source: [`Main.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/Main.lean).
 
-Running `lake exe constructive_crypto_test` executes twelve end-to-end runtime verification suites
+Running `lake exe constructive_reductions_test` executes twelve end-to-end runtime verification suites
 using `AdversaryComp.exec` + `StdGen`, cross-checking exact rational distributions (`Dist.probBool`)
 and printing live verified leaderboards:
 

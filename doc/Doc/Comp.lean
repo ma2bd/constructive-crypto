@@ -1,14 +1,14 @@
 import VersoManual
-import ConstructiveCrypto.Comp.ENat
-import ConstructiveCrypto.Comp.Dist
-import ConstructiveCrypto.Comp.Comp
-import ConstructiveCrypto.Comp.Rand
-import ConstructiveCrypto.Comp.OracleImpl
-import ConstructiveCrypto.Comp.Reduction
-import ConstructiveCrypto.Comp.ReductionFamily
+import ConstructiveReductions.Comp.ENat
+import ConstructiveReductions.Comp.Dist
+import ConstructiveReductions.Comp.Comp
+import ConstructiveReductions.Comp.Rand
+import ConstructiveReductions.Comp.OracleImpl
+import ConstructiveReductions.Comp.Reduction
+import ConstructiveReductions.Comp.ReductionFamily
 
 open Verso.Genre Manual
-open ConstructiveCrypto
+open ConstructiveReductions
 
 set_option pp.rawOnError true
 
@@ -25,7 +25,7 @@ ensures that every extracted attack program compiles and executes without `Class
 
 # Extended Natural Numbers
 
-Defined in [`ConstructiveCrypto/Comp/ENat.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Comp/ENat.lean).
+Defined in [`ConstructiveReductions/Comp/ENat.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Comp/ENat.lean).
 
 Query bounds range over `ENat` (`ofNat n` for bounded-query reductions and `top` for unbounded
 query complexity), supporting addition, order, and monotonicity.
@@ -34,7 +34,7 @@ query complexity), supporting addition, order, and monotonicity.
 
 # Exact Finite Rational Distributions
 
-Defined in [`ConstructiveCrypto/Comp/Dist.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Comp/Dist.lean).
+Defined in [`ConstructiveReductions/Comp/Dist.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Comp/Dist.lean).
 
 `Dist α` represents a finite discrete probability distribution over `α` with exact rational weights
 (`Rat`), normalized so that all weights are non-negative and sum to `1`. No Mathlib measure theory
@@ -60,7 +60,7 @@ or real analysis is required: every probability and advantage is an exact comput
 
 # Free Oracle Computation Monad
 
-Defined in [`ConstructiveCrypto/Comp/Comp.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Comp/Comp.lean).
+Defined in [`ConstructiveReductions/Comp/Comp.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Comp/Comp.lean).
 
 `Comp O α` is the free monad over an oracle interface `O : OracleSpec I`. Every program is a finite
 decision tree whose leaves return outputs and whose internal nodes make oracle calls with typed
@@ -78,7 +78,7 @@ continuations.
 
 # Explicit Finite Randomness
 
-Defined in [`ConstructiveCrypto/Comp/Rand.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Comp/Rand.lean).
+Defined in [`ConstructiveReductions/Comp/Rand.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Comp/Rand.lean).
 
 All randomness in executable adversaries and reductions goes through `RandOp.uniformFin`, which has
 both an exact semantic interpretation (`RandSpec.toDist`) and a runnable `StdGen` sampler
@@ -99,7 +99,7 @@ both an exact semantic interpretation (`RandSpec.toDist`) and a runnable `StdGen
 
 # Oracles Adversaries and Runtime Execution
 
-Defined in [`ConstructiveCrypto/Comp/OracleImpl.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Comp/OracleImpl.lean).
+Defined in [`ConstructiveReductions/Comp/OracleImpl.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Comp/OracleImpl.lean).
 
 An `OracleImpl O` pairs a state type, an initial distribution, and a stateful probabilistic query
 handler in `RandState`. Adversaries (`AdversaryComp Op O Out`) interact with three effect families: oracle
@@ -128,7 +128,7 @@ queries, explicit finite randomness, and typed primitive operations `Op`. Reduct
 
 # Stateful Oracle Reductions and Dual Action
 
-Defined in [`ConstructiveCrypto/Comp/Reduction.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Comp/Reduction.lean).
+Defined in [`ConstructiveReductions/Comp/Reduction.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Comp/Reduction.lean).
 
 An `OracleReduction Op O₁ O₂` acts dually:
 * *Semantically on oracles* (`OracleReduction.apply`): transforms an inner oracle `o : OracleImpl O₁`
@@ -161,7 +161,7 @@ winning/search games and combined hybrid reductions.
 
 # Reduction Families and Hybrid Combination
 
-Defined in [`ConstructiveCrypto/Comp/ReductionFamily.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Comp/ReductionFamily.lean).
+Defined in [`ConstructiveReductions/Comp/ReductionFamily.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Comp/ReductionFamily.lean).
 
 A `ReductionFamily Op O₁ O₂` is a finite indexed family of `OrientedReduction`s compiled from a
 multi-step hybrid proof tree. Calling `ReductionFamily.combine` yields a *single* computable

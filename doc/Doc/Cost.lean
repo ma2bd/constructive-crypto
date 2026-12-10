@@ -1,9 +1,9 @@
 import VersoManual
-import ConstructiveCrypto.Cost.ResourceAlgebra
-import ConstructiveCrypto.Cost.ConstructivityB4
+import ConstructiveReductions.Cost.ResourceAlgebra
+import ConstructiveReductions.Cost.ConstructivityB4
 
 open Verso.Genre Manual
-open ConstructiveCrypto
+open ConstructiveReductions
 
 set_option pp.rawOnError true
 
@@ -24,7 +24,7 @@ The Cost Layer directly mechanizes Appendices B.6 and B.4 of Bernstein–Lange (
 
 # Resource Algebras and Cost Composition
 
-Defined in [`ConstructiveCrypto/Cost/ResourceAlgebra.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Cost/ResourceAlgebra.lean).
+Defined in [`ConstructiveReductions/Cost/ResourceAlgebra.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Cost/ResourceAlgebra.lean).
 
 `ResourceAlgebra R` axiomatizes sequential composition (`seq`), unit cost (`zero`), and a preorder
 (`le`) respecting monotonicity. `CostModel OpI O_I R` assigns costs to oracle calls, randomness
@@ -55,7 +55,7 @@ families.
 
 # Memory Tightness and Peak State Footprint
 
-Defined in [`ConstructiveCrypto/Cost/ResourceAlgebra.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Cost/ResourceAlgebra.lean).
+Defined in [`ConstructiveReductions/Cost/ResourceAlgebra.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Cost/ResourceAlgebra.lean).
 
 To capture Bernstein–Lange's *memory-tightness* criterion (distinguishing $O(1)$-state reductions from
 $O(q)$ lazy-table reductions inside `ATCost`), `StateFootprint` assigns word-count footprints to
@@ -91,7 +91,7 @@ monotonically into `ATCost`.
 
 # Randomized Printer Lifting
 
-Defined in [`ConstructiveCrypto/Cost/ConstructivityB4.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Cost/ConstructivityB4.lean) (Bernstein–Lange Appendix B.4).
+Defined in [`ConstructiveReductions/Cost/ConstructivityB4.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Cost/ConstructivityB4.lean) (Bernstein–Lange Appendix B.4).
 
 In Bernstein–Lange Appendix B.4, an attack is a randomized *printer* `B : Printer (AdversaryComp Op O Bool)`
 that draws a distribution over concrete adversaries (modeling precomputation, random choices, or

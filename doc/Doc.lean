@@ -13,22 +13,29 @@ open Verso.Genre Manual
 
 set_option pp.rawOnError true
 
-#doc (Manual) "Constructive Reduction Proofs in Lean 4" =>
+#doc (Manual) "ConstructiveReductions in Lean 4" =>
 
 %%%
-shortTitle := "ConstructiveCrypto"
+shortTitle := "ConstructiveReductions"
 %%%
 
-`ConstructiveCrypto` is a pure Lean 4 framework (zero Mathlib, zero external solvers) for
-*constructive reduction proofs in cryptography*, inspired by Daniel J. Bernstein and Tanja Lange's
-recommendations in Appendices B.4, B.6, and B.7 of *Non-uniform cracks in the concrete: the power
-of free precomputation* (IACR ePrint 2012/318) and engineered for full feature parity with
-[Hopscotch](https://github.com/ravst/Hopscotch).
+*Executable, machine-checked cryptographic security reductions in Lean 4.*
 
-Every reduction proof from a protocol `P` to assumptions `A₁, ..., Aₙ` is a proof-carrying AST
-(`IndProof` or `WinProof`) that *compiles* into explicit, computable, zero-`Classical.choice` attack
-programs transforming any attack on `P` into concrete attacks on `A₁, ..., Aₙ`, together with
-machine-checked exact rational advantage bounds and pluggable cost bounds.
+`ConstructiveReductions` is a pure Lean 4 framework (zero Mathlib, zero external solvers) for
+mechanizing cryptographic security proofs in which reductions are explicit computational objects
+rather than existential witnesses. Inspired by Rogaway's explicit-reduction approach and Daniel J.
+Bernstein and Tanja Lange's critique of non-uniform concrete security (Appendices B.4, B.6, and B.7
+of *Non-uniform cracks in the concrete: the power of free precomputation*, IACR ePrint 2012/318) —
+and engineered for full feature parity with [Hopscotch](https://github.com/ravst/Hopscotch) — the
+framework compiles proof-carrying game-hopping ASTs (`IndProof` or `WinProof`) into executable,
+zero-`Classical.choice` attack transformations, accompanied by machine-checked exact rational
+advantage bounds and pluggable computational cost bounds.
+
+The project aims to make the computational content of provable security explicit, auditable, and
+reusable. Here, *constructive* refers to the constructiveness of security reductions, rather than
+to the resource-construction paradigm of Maurer and Renner's Constructive Cryptography (although
+the library also includes a composable resource and framing bridge inspired by Maurer's CC and
+SSProve, documented in the Calculus and Showcases chapters).
 
 Every Lean declaration referenced in this manual is checked at build time: rename or alter a
 definition or theorem and the manual stops compiling. All signatures and descriptions below are
@@ -37,7 +44,7 @@ pulled live from the source via `{docstring}`.
 # Architectural Principle
 
 To reconcile *executable constructivity* (Bernstein–Lange B.4/B.7) with *ergonomic game-hopping*
-(Hopscotch), `ConstructiveCrypto` enforces a clean *two-tier constructivity boundary*:
+(Hopscotch), `ConstructiveReductions` enforces a clean *two-tier constructivity boundary*:
 
 : Executable Reduction Tier (`Comp`, `AdversaryComp`, `ReductionComp`, `OracleReduction`, `WinReduction`, `ReductionFamily`, and every compiled `*_red`)
 
@@ -56,20 +63,20 @@ To reconcile *executable constructivity* (Bernstein–Lange B.4/B.7) with *ergon
 Across this boundary, the library is organized into five module layers (documented in the
 first five chapters below):
 
-* *Computation Layer (`ConstructiveCrypto/Comp/`)*: Computable oracle computations, explicit finite
+* *Computation Layer (`ConstructiveReductions/Comp/`)*: Computable oracle computations, explicit finite
   randomness, stateful oracle reductions, choice-free hybrid reduction families, and the `Dist`
   type. (All syntactic reduction definitions here live in the zero-`Classical.choice` Executable
   Reduction Tier.)
-* *Semantics Layer (`ConstructiveCrypto/Semantics/`)*: Indistinguishability and winning games, exact
+* *Semantics Layer (`ConstructiveReductions/Semantics/`)*: Indistinguishability and winning games, exact
   rational advantages, quantitative observational closeness (`ObsClose`), state abstractions,
   statistical couplings, Identical-Until-Bad, and Patarin's H-Coefficients lemma (`HCoeff`).
-* *Calculus Layer (`ConstructiveCrypto/Calculus/`)*: Proof-carrying game-hopping trees (`IndProof`,
+* *Calculus Layer (`ConstructiveReductions/Calculus/`)*: Proof-carrying game-hopping trees (`IndProof`,
   `WinProof`), modular substitution (`IndProof.subst`), reduction compilers (`compileInd`,
   `compileWin`), computational soundness, and constructive disjunction.
-* *Cost Layer (`ConstructiveCrypto/Cost/`)*: Pluggable `ResourceAlgebra` cost models (Appendix B.6:
+* *Cost Layer (`ConstructiveReductions/Cost/`)*: Pluggable `ResourceAlgebra` cost models (Appendix B.6:
   query count, `RAMCost`, `ATCost`), memory-tightness (`StateFootprint`, `PeakStateLe`,
   `PeakStateLeBounded`, `ATCost.withMemory`), and randomized `Printer` lifting (Appendix B.4).
-* *Tactics Layer (`ConstructiveCrypto/Tactic/`)*: Game-hopping proof tactics (`game_hopping`,
+* *Tactics Layer (`ConstructiveReductions/Tactic/`)*: Game-hopping proof tactics (`game_hopping`,
   `by_abstraction`, `by_rand_abstraction`, `game_hopping_until_bad`) and constructivity auditing
   (`#audit_constructive` and `Audit.lean`).
 
@@ -83,7 +90,7 @@ analyzed by Bitansky, Brakerski, and Kalai in
 CRYPTO 2022)—or when reductions implicitly assume *predictable* attacker parameters such as a known
 advantage `ε` or bias polarity.
 
-Every reduction currently expressible in `ConstructiveCrypto` satisfies two strong properties by
+Every reduction currently expressible in `ConstructiveReductions` satisfies two strong properties by
 construction:
 
 * *Strictly single-invocation (straight-line / one-shot)*: `OracleReduction.liftAdversary` runs
@@ -116,12 +123,12 @@ Three explicit scope boundaries apply:
 
 # Comparison with Hopscotch
 
-`ConstructiveCrypto` preserves the core [Hopscotch](https://github.com/ravst/Hopscotch)
+`ConstructiveReductions` preserves the core [Hopscotch](https://github.com/ravst/Hopscotch)
 game-hopping workflow (`OracleImpl`, `OracleReduction`, `goodDoubleAction`, `game_hopping`,
 `by_abstraction`, `by_rand_abstraction`, and multi-step hybrid proofs), while changing the
 foundation to support constructive, executable reductions.
 
-Where `ConstructiveCrypto` goes further:
+Where `ConstructiveReductions` goes further:
 
 * *Executable, zero-`Classical.choice` reductions*: every reduction runs directly via
   `AdversaryComp.exec` and `StdGen` and is checked by `#audit_constructive` and `Audit.lean`
@@ -152,7 +159,7 @@ Tradeoffs compared to Hopscotch:
 
 ## Key Exchange Readiness
 
-`ConstructiveCrypto` already supports standard game-based key-exchange models: passive DH and KEM
+`ConstructiveReductions` already supports standard game-based key-exchange models: passive DH and KEM
 games (`IND-CPA` / `IND-CCA` in the ROM via `ROM.lean` and `MultiUser.lean`) as well as active
 Authenticated Key Exchange (Bellare–Rogaway, CK, and eCK), where a single stateful `OracleImpl`
 models the active network environment (`newSession`, `send`, `revealKey`, `corrupt`, `revealState`,
@@ -171,7 +178,7 @@ Modern formal cryptography approaches composability along two main tracks:
   tightness) and is rarely used for real-world proofs of TLS 1.3, Signal, Noise, or KEMs.
 * *Maurer Constructive Cryptography (CryptHOL) and SSProve (State-Separating Proofs)*: both target
   *concrete security* and *algebraic composition* of stateful oracle systems, and map almost
-  one-to-one onto `ConstructiveCrypto`'s existing abstractions:
+  one-to-one onto `ConstructiveReductions`'s existing abstractions:
   * CC *Resource* (`R`) / SSProve *Closed Package* (`∅ → E`) corresponds to `OracleImpl O`, which
     already owns a private `stateType` (state-separating by construction).
   * CC *Converter / Simulator* (`π`, `σ`) / SSProve *Open Package* (`I → E`) corresponds to
@@ -181,13 +188,13 @@ Modern formal cryptography approaches composability along two main tracks:
   * CC *Sequential Composition* / SSProve *Sequential Framing* corresponds to `IndProof.reduction`,
     `IndProof.subst`, and `Constructs.composeSeq`.
   * CC *Concrete Construction & Indistinguishability* (`R ──(π, σ)──► S`) corresponds to `ObsClose`,
-    `IndProof`, and `Constructs` (`ConstructiveCrypto/Calculus/Composition.lean`).
+    `IndProof`, and `Constructs` (`ConstructiveReductions/Calculus/Composition.lean`).
   * CC *Parallel Product* (`R₁ ‖ R₂`) / SSProve *Parallel Framing* (`P ‖ Q`) is implemented directly
     via `parOracle`, `ComputableOracleImpl`, `OracleReduction.frameRight` / `frameLeft` / `parLeft` /
     `parRight` / `par`, `IndProof.frameRight` / `frameLeft` / `par`, and `Constructs.frameRight` /
     `frameLeft`, showcased end-to-end on DH Key Exchange + OTP → Secure Channel (`CCSecureChannel.lean`).
 
-Where `ConstructiveCrypto` goes beyond both CryptHOL (noncomputable Isabelle `spmf`) and SSProve
+Where `ConstructiveReductions` goes beyond both CryptHOL (noncomputable Isabelle `spmf`) and SSProve
 (noncomputable Rocq `SDistr`):
 
 * *Executable, zero-`Classical.choice` reductions and simulators*: in CC, a security proof is only
@@ -197,7 +204,7 @@ Where `ConstructiveCrypto` goes beyond both CryptHOL (noncomputable Isabelle `sp
 * *Native `WinGame` and B.7 fixed-hash constructivity*, *Patarin's H-Coefficients (`HCoeff`)*,
   *B.4 `Printer` lifting*, and *type-enforced opaque-`Op` proof and scheme-design leaderboards*.
 
-Scope boundary compared to full Canetti UC: like CryptHOL and SSProve, `ConstructiveCrypto` drives
+Scope boundary compared to full Canetti UC: like CryptHOL and SSProve, `ConstructiveReductions` drives
 all oracle interfaces sequentially from a single distinguisher. This fully captures active network
 attackers (the distinguisher acts as the network scheduler) for KEMs, AKE, TLS-style handshakes,
 and Secure Channels, while leaving dynamic concurrent spawning of unbounded sub-protocols with
@@ -210,12 +217,12 @@ Four invariants hold across every commit:
 * Zero `sorry` anywhere in the codebase (`weak.warningAsError := true` is enabled in both root and
   manual builds).
 * Zero Mathlib dependencies: the entire framework builds cleanly on bare Lean 4.36.0.
-* `lake env lean Audit.lean` walks every declaration in `ConstructiveCrypto.*` and verifies zero
+* `lake env lean Audit.lean` walks every declaration in `ConstructiveReductions.*` and verifies zero
   `sorryAx` / `Lean.ofReduceBool` / `Lean.trustCompiler` globally, and *zero `Classical.choice`*
   across the entire executable reduction layer (`Comp.*`, `AdversaryComp.exec`, syntactic
   `OracleReduction.*`, `OrientedReduction.*`, `WinReduction.*`, `ReductionFamily.*`, `WinReductionFamily.*`,
   and every standalone `*_red` attack program).
-* `lake exe constructive_crypto_test` executes compiled reductions at runtime via `AdversaryComp.exec`
+* `lake exe constructive_reductions_test` executes compiled reductions at runtime via `AdversaryComp.exec`
   and cross-checks exact rational advantages against the proved security bounds.
 
 {include 0 Doc.Comp}

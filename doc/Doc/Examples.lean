@@ -1,11 +1,11 @@
 import VersoManual
-import ConstructiveCrypto.Examples.Proofs
-import ConstructiveCrypto.Examples.Defs.ROM
-import ConstructiveCrypto.Examples.Defs.MultiUser
+import ConstructiveReductions.Examples.Proofs
+import ConstructiveReductions.Examples.Defs.ROM
+import ConstructiveReductions.Examples.Defs.MultiUser
 
 open Verso.Genre Manual
-open ConstructiveCrypto
-open ConstructiveCrypto.Examples
+open ConstructiveReductions
+open ConstructiveReductions.Examples
 
 set_option pp.rawOnError true
 
@@ -15,7 +15,7 @@ set_option pp.rawOnError true
 shortTitle := "Hopscotch Proofs"
 %%%
 
-`ConstructiveCrypto/Examples/Proofs/` achieves full feature parity with
+`ConstructiveReductions/Examples/Proofs/` achieves full feature parity with
 [ravst/Hopscotch](https://github.com/ravst/Hopscotch), covering all nine core cryptographic
 reductions—from single-hop PRG and symmetric encryption proofs to the full composed ElGamal
 IND-CPA-Pub chain, multi-assumption Encrypt-then-MAC IND-CCA with constructive Identical-Until-Bad,
@@ -24,7 +24,7 @@ and the non-constant-depth GGM PRF construction. Every standalone reduction (`*_
 
 # Length-Tripling PRG
 
-Source: [`ConstructiveCrypto/Examples/Proofs/LengthTriplingPRGSecure.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Proofs/LengthTriplingPRGSecure.lean).
+Source: [`ConstructiveReductions/Examples/Proofs/LengthTriplingPRGSecure.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Examples/Proofs/LengthTriplingPRGSecure.lean).
 
 Stretches a length-doubling PRG `G : PRG l l` to `lengthTriplingPRG G : PRG l (l + l)` via a
 2-branch hybrid reduction (`lengthTriplingPRG_red`, weight `2`), giving the exact identity
@@ -38,7 +38,7 @@ Stretches a length-doubling PRG `G : PRG l l` to `lengthTriplingPRG G : PRG l (l
 
 # Double Symmetric Encryption
 
-Source: [`ConstructiveCrypto/Examples/Proofs/OTUCInnerImpliesOTUCDouble.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Proofs/OTUCInnerImpliesOTUCDouble.lean).
+Source: [`ConstructiveReductions/Examples/Proofs/OTUCInnerImpliesOTUCDouble.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Examples/Proofs/OTUCInnerImpliesOTUCDouble.lean).
 
 Proves that composing an inner `OTUC`-secure symmetric encryption scheme with any outer encryption
 scheme preserves one-time uniform ciphertexts (`otucDouble_red`, weight `1`, zero axioms `[]`).
@@ -51,7 +51,7 @@ scheme preserves one-time uniform ciphertexts (`otucDouble_red`, weight `1`, zer
 
 # IND-CPA-Rand Implies IND-CPA
 
-Source: [`ConstructiveCrypto/Examples/Proofs/IndCpaRandImpliesIndCpa.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Proofs/IndCpaRandImpliesIndCpa.lean).
+Source: [`ConstructiveReductions/Examples/Proofs/IndCpaRandImpliesIndCpa.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Examples/Proofs/IndCpaRandImpliesIndCpa.lean).
 
 Reduces Left-or-Right IND-CPA to Real-or-Random IND-CPA-Rand via a 2-branch reduction
 (`indCpaRand_to_indCpa_red`, weight `2`).
@@ -64,7 +64,7 @@ Reduces Left-or-Right IND-CPA to Real-or-Random IND-CPA-Rand via a 2-branch redu
 
 # OTUC-Pub Implies One-Time Secrecy
 
-Source: [`ConstructiveCrypto/Examples/Proofs/OTUCPubImpliesOneTimeSecrecy.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Proofs/OTUCPubImpliesOneTimeSecrecy.lean).
+Source: [`ConstructiveReductions/Examples/Proofs/OTUCPubImpliesOneTimeSecrecy.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Examples/Proofs/OTUCPubImpliesOneTimeSecrecy.lean).
 
 Reduces public-key One-Time Secrecy to public-key One-Time Uniform Ciphertexts
 (`otucPub_to_ots_red`, weight `2`).
@@ -77,7 +77,7 @@ Reduces public-key One-Time Secrecy to public-key One-Time Uniform Ciphertexts
 
 # DDH Implies ElGamal OTUC-Pub
 
-Source: [`ConstructiveCrypto/Examples/Proofs/DDHImpliesElGamalOTUCPub.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Proofs/DDHImpliesElGamalOTUCPub.lean).
+Source: [`ConstructiveReductions/Examples/Proofs/DDHImpliesElGamalOTUCPub.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Examples/Proofs/DDHImpliesElGamalOTUCPub.lean).
 
 Proves that ElGamal over any computable `FiniteCyclicGroup G` achieves One-Time Uniform Ciphertexts
 from Decisional Diffie–Hellman (`ddh_elGamal_otuc_red`, weight `1`, zero axioms `[]`), using the
@@ -91,7 +91,7 @@ bijection lemma `FiniteCyclicGroup.uniformDist_mul_left`.
 
 # One-Time Secrecy Implies IND-CPA-Pub
 
-Source: [`ConstructiveCrypto/Examples/Proofs/OneTimeSecrecyImpliesIndCPAPub.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Proofs/OneTimeSecrecyImpliesIndCPAPub.lean).
+Source: [`ConstructiveReductions/Examples/Proofs/OneTimeSecrecyImpliesIndCPAPub.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Examples/Proofs/OneTimeSecrecyImpliesIndCPAPub.lean).
 
 Uses a `q`-step indexed hybrid (`IndProof.hybrid`) to lift public-key One-Time Secrecy to
 `q`-query multi-message IND-CPA-Pub (`ots_to_indCpaPub_red`, weight `q`).
@@ -104,7 +104,7 @@ Uses a `q`-step indexed hybrid (`IndProof.hybrid`) to lift public-key One-Time S
 
 # Composed ElGamal IND-CPA-Pub from DDH
 
-Source: [`ConstructiveCrypto/Examples/Proofs/DDHImpliesElGamalIndCPAPub.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Proofs/DDHImpliesElGamalIndCPAPub.lean).
+Source: [`ConstructiveReductions/Examples/Proofs/DDHImpliesElGamalIndCPAPub.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Examples/Proofs/DDHImpliesElGamalIndCPAPub.lean).
 
 Composes proofs 5, 4, and 6 *purely at the proof-tree level* using `IndProof.subst`—extracting the
 single `2 * q`-branch DDH attack `ddh_elGamal_indCpaPub_red` with exact advantage factor `2 * q`.
@@ -117,7 +117,7 @@ single `2 * q`-branch DDH attack `ddh_elGamal_indCpaPub_red` with exact advantag
 
 # Encrypt-then-MAC IND-CCA
 
-Source: [`ConstructiveCrypto/Examples/Proofs/EncryptThenMacIndCca.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Proofs/EncryptThenMacIndCca.lean).
+Source: [`ConstructiveReductions/Examples/Proofs/EncryptThenMacIndCca.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Examples/Proofs/EncryptThenMacIndCca.lean).
 
 Multi-assumption reduction combining an indistinguishability assumption (`IND-CPA-Rand` for the
 symmetric cipher) and a winning-game assumption (`sUF-CMA` for the MAC) via constructive
@@ -134,7 +134,7 @@ Identical-Until-Bad (`IndProof.untilBad`). Compiles into two explicit attacks: `
 
 # Non-Constant-Depth GGM PRF from PRG
 
-Source: [`ConstructiveCrypto/Examples/Proofs/GGMSecurePRF.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Proofs/GGMSecurePRF.lean).
+Source: [`ConstructiveReductions/Examples/Proofs/GGMSecurePRF.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Examples/Proofs/GGMSecurePRF.lean).
 
 Goldreich–Goldwasser–Micali binary-tree PRF of depth `κ` built from a length-doubling PRG `G`.
 Demonstrates nested modular hybrid composition: a `q`-step hybrid lifts single-sample `SecurePRG`
@@ -154,7 +154,7 @@ single `κ * q`-branch PRG distinguisher `ggm_prg_red`!
 
 # Programmable Random Oracle Model Combinator
 
-Source: [`ConstructiveCrypto/Examples/Defs/ROM.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Defs/ROM.lean).
+Source: [`ConstructiveReductions/Examples/Defs/ROM.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Examples/Defs/ROM.lean).
 
 Provides reusable Random Oracle Model (ROM) combinators (`ROMSpec`, `romOracle`, `ROMSchemeSpec`,
 `withROM`) together with a complete constructive proof of *Hashed ElGamal `OTUC-ROM` from `DDH`*
@@ -182,7 +182,7 @@ for every `q`-query ROM distinguisher via `BadEventCoupling`.
 
 # Generic Multi-User Oracle Combinator
 
-Source: [`ConstructiveCrypto/Examples/Defs/MultiUser.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Defs/MultiUser.lean).
+Source: [`ConstructiveReductions/Examples/Defs/MultiUser.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Examples/Defs/MultiUser.lean).
 
 Lifts any single-user oracle (`multiUserOracle`) and indistinguishability game (`multiUserGame`)
 to `u` independent users sharing the indexed interface `MultiUserSpec u O : OracleSpec (Fin u × I)`.

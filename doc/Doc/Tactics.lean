@@ -1,8 +1,8 @@
 import VersoManual
-import ConstructiveCrypto.Tactic.GameHopping
+import ConstructiveReductions.Tactic.GameHopping
 
 open Verso.Genre Manual
-open ConstructiveCrypto
+open ConstructiveReductions
 
 set_option pp.rawOnError true
 
@@ -17,7 +17,7 @@ whole-repository constructivity auditing.
 
 # Game-Hopping Tactics
 
-Defined in [`ConstructiveCrypto/Tactic/GameHopping.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Tactic/GameHopping.lean).
+Defined in [`ConstructiveReductions/Tactic/GameHopping.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Tactic/GameHopping.lean).
 
 All proof-tree construction tactics build genuine `IndProof` terms in `Type`—never erasing
 computational witness data into `Prop`:
@@ -45,7 +45,7 @@ computational witness data into `Prop`:
 
 # Constructivity Auditing
 
-Implemented via `#audit_constructive` in [`ConstructiveCrypto/Tactic/GameHopping.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Tactic/GameHopping.lean) and the whole-library script [`Audit.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/Audit.lean).
+Implemented via `#audit_constructive` in [`ConstructiveReductions/Tactic/GameHopping.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Tactic/GameHopping.lean) and the whole-library script [`Audit.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/Audit.lean).
 
 While Lean 4's compiler already rejects `Classical.choice` in computationally relevant positions of
 non-`noncomputable` definitions, checking the full kernel axiom closure catches two subtle failure
@@ -65,7 +65,7 @@ Two complementary mechanisms enforce this invariant:
    `Lean.ofReduceBool`, or `Lean.trustCompiler`. Every case-study and showcase reduction (`*_red`)
    runs `#audit_constructive` directly in its defining module.
 2. *Whole-library auditor (`lake env lean Audit.lean`)*: walks every non-internal constant in
-   `ConstructiveCrypto.*`, asserting zero `sorryAx` / `Lean.ofReduceBool` / `Lean.trustCompiler`
+   `ConstructiveReductions.*`, asserting zero `sorryAx` / `Lean.ofReduceBool` / `Lean.trustCompiler`
    globally and zero `Classical.choice` across all `Comp.*`, `AdversaryComp.exec`, syntactic
    `OracleReduction.*`, `OrientedReduction.*`, `WinReduction.*`, `ReductionFamily.*`, `WinReductionFamily.*`,
    and `*_red` definitions.
