@@ -13,6 +13,7 @@ import ConstructiveCrypto.Calculus.Assumptions
 import ConstructiveCrypto.Calculus.ProofTree
 import ConstructiveCrypto.Calculus.Compile
 import ConstructiveCrypto.Calculus.Soundness
+import ConstructiveCrypto.Calculus.Composition
 import ConstructiveCrypto.Cost.ResourceAlgebra
 import ConstructiveCrypto.Cost.ConstructivityB4
 import ConstructiveCrypto.Tactic.GameHopping

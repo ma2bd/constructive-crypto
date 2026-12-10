@@ -1,4 +1,4 @@
-import ConstructiveCrypto.Calculus.Soundness
+import ConstructiveCrypto.Calculus.Composition
 import ConstructiveCrypto.Cost.ConstructivityB4
 import ConstructiveCrypto.Tactic.GameHopping
 
@@ -146,27 +146,7 @@ def multiUserGame {I : Type} {O : OracleSpec I} (u : Nat) (G : IndGame O) :
   left  := multiUserOracle u G.left
   right := multiUserOracle u G.right
 
-/-! ## 2. Computable Oracle Implementations -/
-
-/-- An executable oracle implementation over primitive operations `Op`: both `initialState` and
-`queries` are explicit `Comp` programs, so a constructive reduction can simulate sibling users
-without `Classical.choice`! -/
-structure ComputableOracleImpl {OpI I : Type} (Op : OracleSpec OpI) (O : OracleSpec I) where
-  /-- State type of a single oracle instance. -/
-  stateType : Type
-  /-- Executable program sampling the initial state (using only `Op` and `RandSpec`). -/
-  initialState : AdversaryComp Op EmptySpec stateType
-  /-- Executable step transition taking a query and current state to `(response, nextState)`. -/
-  queries : (q : I) → stateType → AdversaryComp Op EmptySpec (O q × stateType)
-
-/-- Interpret a `ComputableOracleImpl` semantically as an `OracleImpl O`. -/
-def ComputableOracleImpl.toOracleImpl {OpI I : Type} {Op : OracleSpec OpI} {O : OracleSpec I}
-    (evalOp : OpEval Op) (c : ComputableOracleImpl Op O) : OracleImpl O where
-  stateType := c.stateType
-  initialState :=
-    (OracleReduction.evalAdversaryState evalOp (fun q => Empty.elim q) c.initialState ()).map Prod.fst
-  queries q s :=
-    (OracleReduction.evalAdversaryState evalOp (fun q' => Empty.elim q') (c.queries q s) ()).map Prod.fst
+/-! ## 2. Computable Oracle Helpers (using `ConstructiveCrypto.ComputableOracleImpl`) -/
 
 /-- Helper: lift an `AdversaryComp Op EmptySpec α` (using only `Op` and `RandSpec`) into
 a stateless `ReductionComp Op O₁ S α`. -/
