@@ -414,6 +414,77 @@ theorem StateFootprint.words_cons {α : Type} [fa : StateFootprint α] (x : α) 
   simp only [StateFootprint.words, List.foldl_cons, Nat.zero_add]
   exact hfold (fa.words x) xs
 
+/-- **Trusted State-Memory Universe (`StateShape Atom`)**:
+inductive universe of reduction state shapes parameterized by challenge-defined atomic carrier
+types `Atom` (e.g., abstract group elements, keys, digests). Because `StateShape.toType` and
+`StateShape.words` are defined solely by the trusted framework and challenge specification,
+leaderboard submissions cannot forge custom `stateMem := fun _ => 0` functions or hide dynamic
+allocations inside an opaque wrapper struct! -/
+inductive StateShape (Atom : Type) : Type where
+  /-- Zero-word empty state (`Unit`). -/
+  | unit   : StateShape Atom
+  /-- Single-word Boolean flag (`Bool`). -/
+  | bool   : StateShape Atom
+  /-- Single-word counter or index (`Nat`). -/
+  | nat    : StateShape Atom
+  /-- Single-word bounded index (`Fin n`). -/
+  | fin    (n : Nat) : StateShape Atom
+  /-- Fixed-width bitstring (`BitVec n`, `1` word). -/
+  | bitvec (n : Nat) : StateShape Atom
+  /-- Challenge-supplied atomic carrier (e.g., a group element `G` or key `Key`). -/
+  | atom   (a : Atom) : StateShape Atom
+  /-- Product state (`s₁ × s₂`) whose footprint is the sum of both components. -/
+  | pair   (s₁ s₂ : StateShape Atom) : StateShape Atom
+  /-- Optional state (`Option s`, `1` tag word plus payload when `some`). -/
+  | option (s : StateShape Atom) : StateShape Atom
+  /-- Dynamic list state (`List s`, sum of element footprints). -/
+  | list   (s : StateShape Atom) : StateShape Atom
+
+/-- Interpret a `StateShape Atom` as a concrete Lean `Type` using challenge-supplied `atomType`. -/
+def StateShape.toType {Atom : Type} (atomType : Atom → Type) : StateShape Atom → Type
+  | .unit       => Unit
+  | .bool       => Bool
+  | .nat        => Nat
+  | .fin n      => Fin n
+  | .bitvec n   => BitVec n
+  | .atom a     => atomType a
+  | .pair s₁ s₂ => s₁.toType atomType × s₂.toType atomType
+  | .option s   => Option (s.toType atomType)
+  | .list s     => List (s.toType atomType)
+
+/-- Trusted word-count footprint for any value of type `sh.toType atomType`, using challenge-supplied
+`atomWords` (cannot be overridden by submissions!). -/
+def StateShape.words {Atom : Type} {atomType : Atom → Type} (atomWords : Atom → Nat) :
+    (sh : StateShape Atom) → sh.toType atomType → Nat
+  | .unit, _          => 0
+  | .bool, _          => 1
+  | .nat, _           => 1
+  | .fin _, _         => 1
+  | .bitvec _, _      => 1
+  | .atom a, _        => atomWords a
+  | .pair s₁ s₂, p    => s₁.words atomWords p.1 + s₂.words atomWords p.2
+  | .option _, none   => 1
+  | .option s, some x => 1 + s.words atomWords x
+  | .list s, l        => l.foldl (fun acc x => acc + s.words atomWords x) 0
+
+/-- Helper: trusted word count of `x :: xs` under `StateShape.list s` equals `words x + words xs`. -/
+theorem StateShape.words_list_cons {Atom : Type} {atomType : Atom → Type}
+    (atomWords : Atom → Nat) (s : StateShape Atom)
+    (x : s.toType atomType) (xs : List (s.toType atomType)) :
+    (StateShape.list s).words atomWords (x :: xs) =
+      s.words atomWords x + (StateShape.list s).words atomWords xs := by
+  have hfold : ∀ (init : Nat) (l : List (s.toType atomType)),
+      l.foldl (fun acc y => acc + s.words atomWords y) init =
+      init + l.foldl (fun acc y => acc + s.words atomWords y) 0 := by
+    intro init l
+    induction l generalizing init with
+    | nil => simp
+    | cons a rest ih =>
+      simp only [List.foldl_cons, Nat.zero_add]
+      rw [ih (init + s.words atomWords a), ih (s.words atomWords a), Nat.add_assoc]
+  simp only [StateShape.words, List.foldl_cons, Nat.zero_add]
+  exact hfold (s.words atomWords x) xs
+
 /-- Inductive predicate asserting that every terminal `.pure a` of an `AdversaryComp` satisfies `P a`. -/
 inductive AdversaryOutputPred {OpI O_I : Type} {Op : OracleSpec OpI} {O : OracleSpec O_I}
     {α : Type} (P : α → Prop) : AdversaryComp Op O α → Prop where

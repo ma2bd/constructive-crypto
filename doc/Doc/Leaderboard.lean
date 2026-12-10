@@ -124,11 +124,13 @@ parametric scheme program (seeing only opaque `Ctx` and metered `Op` calls) and 
 reduction, certified simultaneously on six objective axes (`SchemeSubmissionMetrics`):
 
 1. `schemeOpCost`: metered per-encryption operational `ATCost` of the submitted scheme itself,
-2. `bandwidth`: ciphertext size in abstract group elements or blocks,
+2. `bandwidth`: *type-enforced* ciphertext length (`Fin ctLen → ctx.G`, so schemes cannot misreport
+   ciphertext size),
 3. `weight`: tightness multiplier `W`,
 4. `statLoss`: additive statistical loss `δ`,
 5. `totalOverheadAT`: memory-aware Bernstein–Lange reduction overhead via `ATCost.withMemory`,
-6. `peakMem`: certified peak reduction state memory in machine words via `PeakStateLeBounded`.
+6. `peakMem`: certified peak reduction state memory in machine words via `PeakStateLeBounded`,
+   measured strictly by the trusted `StateShape` universe (`StateShape.toType` / `StateShape.words`).
 
 On `ddhPubEncSchemeChallenge`, `elGamalParamScheme` is written purely over `GroupHandle` +
 `GroupOpSpec` (`schemeOpCost = ⟨70, 132⟩`, `bandwidth = 2`), and three verified submissions compete:

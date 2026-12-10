@@ -71,6 +71,12 @@ monotonically into `ATCost`.
 
 {docstring StateFootprint}
 
+{docstring StateShape}
+
+{docstring StateShape.toType}
+
+{docstring StateShape.words}
+
 {docstring AdversaryOutputPred}
 
 {docstring ReductionStateSafe}
