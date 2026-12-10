@@ -23,9 +23,10 @@ shortTitle := "ConstructiveReductions"
 
 `ConstructiveReductions` is a pure Lean 4 framework (zero Mathlib, zero external solvers) for
 mechanizing cryptographic security proofs in which reductions are explicit computational objects
-rather than existential witnesses. Inspired by Rogaway's explicit-reduction approach and Daniel J.
-Bernstein and Tanja Lange's critique of non-uniform concrete security (Appendices B.4, B.6, and B.7
-of *Non-uniform cracks in the concrete: the power of free precomputation*, IACR ePrint 2012/318) —
+rather than existential witnesses. Inspired by Rogaway's explicit-reduction approach
+([IACR ePrint 2006/281](https://eprint.iacr.org/2006/281)) and Daniel J. Bernstein and Tanja Lange's
+critique of non-uniform concrete security (Appendices B.4, B.6, and B.7 of *Non-uniform cracks in the
+concrete: the power of free precomputation*, [IACR ePrint 2012/318](https://eprint.iacr.org/2012/318)) —
 and engineered for full feature parity with [Hopscotch](https://github.com/ravst/Hopscotch) — the
 framework compiles proof-carrying game-hopping ASTs (`IndProof` or `WinProof`) into executable,
 zero-`Classical.choice` attack transformations, accompanied by machine-checked exact rational

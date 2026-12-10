@@ -4,7 +4,7 @@
 
 ConstructiveReductions is a pure Lean 4.36 framework (zero Mathlib, zero external solvers) for mechanizing cryptographic security proofs in which reductions are explicit computational objects rather than existential witnesses.
 
-Inspired by Rogaway's explicit-reduction approach and **Bernstein & Lange's critique of non-uniform concrete security (IACR ePrint 2012/318, Appendices B.4, B.6, and B.7)** — while achieving **full feature parity with [Hopscotch](https://github.com/ravst/Hopscotch)** — the framework compiles game-based security proofs (`IndProof` or `WinProof`) into executable, **zero-`Classical.choice`** attack transformations, accompanied by machine-checked exact rational advantage bounds and pluggable computational cost bounds.
+Inspired by Rogaway's explicit-reduction approach ([IACR ePrint 2006/281](https://eprint.iacr.org/2006/281)) and **Bernstein & Lange's critique of non-uniform concrete security ([IACR ePrint 2012/318](https://eprint.iacr.org/2012/318), Appendices B.4, B.6, and B.7)** — while achieving **full feature parity with [Hopscotch](https://github.com/ravst/Hopscotch)** — the framework compiles game-based security proofs (`IndProof` or `WinProof`) into executable, **zero-`Classical.choice`** attack transformations, accompanied by machine-checked exact rational advantage bounds and pluggable computational cost bounds.
 
 The project aims to make the computational content of provable security explicit, auditable, and reusable.
 
