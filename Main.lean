@@ -376,6 +376,49 @@ private def testSchemeDesignLeaderboard : IO Unit := do
   IO.println ""
   IO.println (renderSchemeLeaderboard "DDH → IND-CPA-Pub PKE Design (|G|=11, q=32, 6-axis + PeakMem)" board)
 
+/-! ## Test 12: Composable CC/SSProve DH Key Exchange + OTP → Secure Channel -/
+
+private abbrev CCGroup := AddCyclicGroup 6
+
+/-- Honest Alice+Bob availability test: Alice sends `m = g^3`, Bob receives `some m`. -/
+private def toyCCAvailabilityAdv :
+    AdversaryComp EmptySpec (FullSecChannelSpec CCGroup (CCGroup × CCGroup)) Bool :=
+  let m : CCGroup := FiniteCyclicGroup.pow (FiniteCyclicGroup.gen (G := CCGroup)) 3
+  (AdversaryComp.query (O := FullSecChannelSpec CCGroup (CCGroup × CCGroup)) (.inl m)).bind fun sent =>
+  (AdversaryComp.query (O := FullSecChannelSpec CCGroup (CCGroup × CCGroup)) (.inr (.inl ()))).bind fun recv =>
+    Comp.pure (sent && decide (recv = some m))
+
+/-- Active wiretapper distinguisher against the composed DH+OTP secure channel over `AddCyclicGroup 6`. -/
+private def toyCCSecChannelDist :
+    AdversaryComp EmptySpec (FullSecChannelSpec CCGroup (CCGroup × CCGroup)) Bool :=
+  let m : CCGroup := FiniteCyclicGroup.pow (FiniteCyclicGroup.gen (G := CCGroup)) 3
+  (AdversaryComp.query (O := FullSecChannelSpec CCGroup (CCGroup × CCGroup)) (.inl m)).bind fun _ =>
+  (AdversaryComp.query (O := FullSecChannelSpec CCGroup (CCGroup × CCGroup)) (.inr (.inr (.inl ())))).bind fun ctOpt =>
+  (AdversaryComp.query (O := FullSecChannelSpec CCGroup (CCGroup × CCGroup)) (.inr (.inr (.inr ())))).bind fun tr =>
+    let a := (FiniteCyclicGroup.log tr.1).val
+    let b := (FiniteCyclicGroup.log tr.2).val
+    let expected := FiniteCyclicGroup.mul m (FiniteCyclicGroup.pow (FiniteCyclicGroup.gen (G := CCGroup)) (a * b))
+    Comp.pure (decide (ctOpt = some expected))
+
+private def testCCSecureChannel : IO Unit := do
+  let realWorld :=
+    (dhSecChannelProtocol (Op := EmptySpec) CCGroup).apply EmptyOpEval
+      (parOracle (authChannelOracle (CCGroup × CCGroup)) (authChannelOracle CCGroup))
+  let idealWorld :=
+    (dhSecChannelSimulator (Op := EmptySpec) CCGroup).apply EmptyOpEval
+      (idealSecChannel CCGroup)
+  let pAvailReal := (AdversaryComp.run EmptyOpEval toyCCAvailabilityAdv realWorld).probBool
+  let pAvailIdeal := (AdversaryComp.run EmptyOpEval toyCCAvailabilityAdv idealWorld).probBool
+  let ddhAdv := (dhSecChannel_ddh_red (Op := EmptySpec) CCGroup).applyToAdversary toyCCSecChannelDist
+  let realHits := execDDHTrials 400 true ddhAdv 5001
+  let randHits := execDDHTrials 400 false ddhAdv 5002
+  let advChan := unsignedAdvantage EmptyOpEval toyCCSecChannelDist realWorld idealWorld
+  let advDDH := unsignedAdvantage EmptyOpEval ddhAdv
+    (ddhRealOracle CCGroup) (ddhIdealOracle CCGroup)
+  assertCheck s!"CC/SSProve DH+OTP→SecChannel (avail={pAvailReal}/{pAvailIdeal}, real={realHits}/400, rand={randHits}/400, advChan={advChan}, advDDH={advDDH})"
+    (pAvailReal == 1 && pAvailIdeal == 1 && realHits > randHits + 150 &&
+     advChan == (6 : Rat) / 7 && advDDH == (6 : Rat) / 7 && advChan ≤ advDDH)
+
 /-- Entry point for executable reduction smoke tests. -/
 def main : IO Unit := do
   IO.println "=== ConstructiveCrypto Executable Reduction Smoke Tests ==="
@@ -390,4 +433,5 @@ def main : IO Unit := do
   testHashedElGamalROM
   testMultiUserHybrid
   testSchemeDesignLeaderboard
+  testCCSecureChannel
   IO.println "\nAll executable smoke tests PASSED!"

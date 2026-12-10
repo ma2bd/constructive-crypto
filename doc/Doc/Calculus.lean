@@ -3,6 +3,7 @@ import ConstructiveCrypto.Calculus.Assumptions
 import ConstructiveCrypto.Calculus.ProofTree
 import ConstructiveCrypto.Calculus.Compile
 import ConstructiveCrypto.Calculus.Soundness
+import ConstructiveCrypto.Calculus.Composition
 
 open Verso.Genre Manual
 open ConstructiveCrypto
@@ -120,3 +121,57 @@ Every compiled `IndReductionBundle` satisfies:
 {docstring constructive_disjunction_ind}
 
 {docstring computationalSoundness_win}
+
+# Composable Resources and Framing
+
+Defined in [`ConstructiveCrypto/Calculus/Composition.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Calculus/Composition.lean).
+
+Bridges `ConstructiveCrypto`'s game-hopping calculus to Maurer's Constructive Cryptography (CC /
+CryptHOL) and State-Separating Proofs (SSProve) with zero `Classical.choice` overhead:
+
+* *Parallel resource product (`SumSpec`, `parOracle`)*: composes two stateful `OracleImpl`
+  resources with independent disjoint private states (`stateType := o₁.stateType × o₂.stateType`).
+* *Executable resources (`ComputableOracleImpl`)*: encapsulates an executable resource (`Comp`
+  initialization and transition programs) so sibling-resource framing runs with zero
+  `Classical.choice`.
+* *Zero-`Classical.choice` framing & parallel converters (`frameRight`, `frameLeft`, `parLeft`,
+  `parRight`, `par`)*: all audited via `#audit_constructive` with `axioms: []`, preserving exact
+  observational equivalences (`frameRight_apply_obsEq`, `parLeft_apply_parOracle_obsEq`,
+  `compose_apply_obsEq`) and query bounds.
+* *Algebraic proof-tree framing (`IndProof.frameRight`, `IndProof.frameLeft`, `IndProof.par`)*:
+  lifts any `IndProof` into a parallel context (`R₁ ‖ C` or `C ‖ R₂`) and composes two independent
+  indistinguishability proofs in parallel via a 2-step hybrid (`o₁ ‖ o₂ → o₁' ‖ o₂ → o₁' ‖ o₂'`).
+* *Constructive Cryptography statement (`Constructs`)*: packages `(protocol, simulator, security)`
+  witnessing `R ──(protocol, simulator)──► S`, with algebraic framing laws (`Constructs.frameRight`,
+  `Constructs.frameLeft`) and sequential composition (`Constructs.composeSeq`) that *compiles*
+  directly into explicit executable protocols, simulators, and assumption reductions!
+
+{docstring SumSpec}
+
+{docstring parOracle}
+
+{docstring ComputableOracleImpl}
+
+{docstring OracleReduction.frameRight}
+
+{docstring OracleReduction.frameLeft}
+
+{docstring OracleReduction.parLeft}
+
+{docstring OracleReduction.parRight}
+
+{docstring OracleReduction.par}
+
+{docstring IndProof.frameRight}
+
+{docstring IndProof.frameLeft}
+
+{docstring IndProof.par}
+
+{docstring Constructs}
+
+{docstring Constructs.frameRight}
+
+{docstring Constructs.frameLeft}
+
+{docstring Constructs.composeSeq}

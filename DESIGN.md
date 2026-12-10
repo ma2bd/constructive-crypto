@@ -592,10 +592,10 @@ All five milestones (M1–M5) are implemented, verified with zero `sorry` and ze
 3. **Actual Module Layout:**
    - `ConstructiveCrypto/Comp/{ENat,Dist,Comp,Rand,OracleImpl,Reduction,ReductionFamily}.lean`
    - `ConstructiveCrypto/Semantics/{Game,ObsClose,UntilBad,HCoeff}.lean`
-   - `ConstructiveCrypto/Calculus/{Assumptions,ProofTree,Compile,Soundness}.lean`
+   - `ConstructiveCrypto/Calculus/{Assumptions,ProofTree,Compile,Soundness,Composition}.lean`
    - `ConstructiveCrypto/Cost/{ResourceAlgebra,ConstructivityB4}.lean`
    - `ConstructiveCrypto/Tactic/GameHopping.lean` & `Audit.lean`
-   - `ConstructiveCrypto/Examples/{Defs,Proofs,Showcases}/` & `Main.lean` (11 runtime `AdversaryComp.exec` + `StdGen` smoke tests + live leaderboard printers)
+   - `ConstructiveCrypto/Examples/{Defs,Proofs,Showcases}/` & `Main.lean` (12 runtime `AdversaryComp.exec` + `StdGen` smoke tests + live leaderboard printers + CC/SSProve DH KE + OTP → Secure Channel showcase)
    - `ConstructiveCrypto/Leaderboard.lean` (kernel-verified, type-enforced parametric proof & scheme-design leaderboards: `ParametricIndChallenge`, `ParametricIndSubmission`, `ParametricSchemeChallenge`, `ParametricSchemeSubmission`, opaque `PRFHandle` / `PRFOpSpec` and `GroupHandle` / `GroupOpSpec` preventing unbilled `Comp.pure` arithmetic by typing, 6-axis Pareto frontiers, memory-aware Bernstein–Lange `AT/ε` scoring, and live Feistel / ElGamal / Scheme-Design leaderboards)
    - `doc/` (standalone Verso manual using `ma2bd/verso` @ `mb/keyboard-page-navigation-v4.36.0`)
 4. **Milestone M6 Extensions (Feistel PRP, Tight ElGamal RSR & Verified Proof Leaderboards):**

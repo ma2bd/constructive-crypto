@@ -178,12 +178,14 @@ Modern formal cryptography approaches composability along two main tracks:
     `OracleReduction Op O₁ O₂`.
   * CC *Attachment* (`π R`) / SSProve *Sequential Wiring* (`P ∘ Q`) corresponds to
     `r.apply evalOp o` (`r ◇ o`) and `OracleReduction.rcompose`.
-  * CC *Sequential Composition* / SSProve *Sequential Framing* corresponds to `IndProof.reduction`
-    and `IndProof.subst`.
-  * CC *Concrete Indistinguishability* (`π R ≈ σ S`) corresponds to `ObsClose` and `IndProof`.
-  * CC *Parallel Product* (`R₁ ‖ R₂`) / SSProve *Parallel Framing* (`P ‖ Q`) is a clean future
-    extension (the binary special case of `MultiUser.lean`: `parOracle` over `O₁ ⊕ O₂` plus a
-    2-step framing hybrid).
+  * CC *Sequential Composition* / SSProve *Sequential Framing* corresponds to `IndProof.reduction`,
+    `IndProof.subst`, and `Constructs.composeSeq`.
+  * CC *Concrete Construction & Indistinguishability* (`R ──(π, σ)──► S`) corresponds to `ObsClose`,
+    `IndProof`, and `Constructs` (`ConstructiveCrypto/Calculus/Composition.lean`).
+  * CC *Parallel Product* (`R₁ ‖ R₂`) / SSProve *Parallel Framing* (`P ‖ Q`) is implemented directly
+    via `parOracle`, `ComputableOracleImpl`, `OracleReduction.frameRight` / `frameLeft` / `parLeft` /
+    `parRight` / `par`, `IndProof.frameRight` / `frameLeft` / `par`, and `Constructs.frameRight` /
+    `frameLeft`, showcased end-to-end on DH Key Exchange + OTP → Secure Channel (`CCSecureChannel.lean`).
 
 Where `ConstructiveCrypto` goes beyond both CryptHOL (noncomputable Isabelle `spmf`) and SSProve
 (noncomputable Rocq `SDistr`):

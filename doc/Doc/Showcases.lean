@@ -171,11 +171,55 @@ zero-memory certification (`OracleReduction.PeakStateLe`) on randomized IV-PRF s
 
 {docstring prfPad_indCpaRand_hCoeff_security}
 
+# Composable DH Key Exchange and Secure Channel
+
+Source: [`ConstructiveCrypto/Examples/Showcases/CCSecureChannel.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/ConstructiveCrypto/Examples/Showcases/CCSecureChannel.lean).
+
+End-to-end Maurer Constructive Cryptography (CC) / SSProve composition showcase turning two
+independent authentic channels `AuthKE ‖ AuthMsg` into an ideal confidential authentic channel
+`Sec` via algebraic framing and sequential composition:
+
+* *Component 1 — Diffie–Hellman Key Exchange (`dhKE_constructs`)*: proves `AuthKE ──► Key` from
+  `DDH` using executable protocol `dhKEProtocol`, simulator `dhKESimulator`, and weight-1
+  reduction `ddhToKERed` (all `axioms: []`).
+* *Component 2 — Group One-Time Pad (`otpChannel_constructs`)*: proves `Key ‖ AuthMsg ──► Sec`
+  information-theoretically (`statLoss = 0`, zero assumptions!) using executable `otpProtocolExt`
+  and `otpSimulator` (all `axioms: []`).
+* *Algebraic Composition (`dhSecChannel_constructs`)*: chains `dhKE_constructs.frameRight` with
+  `otpChannel_constructs` via `Constructs.composeSeq` — with *zero* monolithic game-hopping —
+  to obtain `AuthKE ‖ AuthMsg ──► Sec` for arbitrary unbounded adversaries.
+* *Beyond CryptHOL and SSProve*: `dhSecChannelProtocol`, `dhSecChannelSimulator`, and
+  `dhSecChannel_ddh_red` all pass `#audit_constructive` with `axioms: []`, run live in `Main.lean`,
+  and `dhSecChannelSimulator_peakStateLe` certifies that the composed simulator occupies at most
+  *`3` memory words* across arbitrary unbounded queries!
+
+{docstring authChannelComputable}
+
+{docstring idealKeyResource}
+
+{docstring idealSecChannel}
+
+{docstring dhKE_constructs}
+
+{docstring otpChannel_constructs}
+
+{docstring dhSecChannel_constructs}
+
+{docstring dhSecChannelProtocol}
+
+{docstring dhSecChannelSimulator}
+
+{docstring dhSecChannelSimulator_peakStateLe}
+
+{docstring dhSecChannel_ddh_red}
+
+{docstring dhSecChannel_security}
+
 # Executable Smoke Tests
 
 Source: [`Main.lean`](https://github.com/ma2bd/constructive-crypto/blob/main/Main.lean).
 
-Running `lake exe constructive_crypto_test` executes eleven end-to-end runtime verification suites
+Running `lake exe constructive_crypto_test` executes twelve end-to-end runtime verification suites
 using `AdversaryComp.exec` + `StdGen`, cross-checking exact rational distributions (`Dist.probBool`)
 and printing live verified leaderboards:
 
@@ -203,3 +247,7 @@ and printing live verified leaderboards:
 * *6-Axis Scheme-Design Leaderboard*: prints the live `DDH → IND-CPA-Pub` scheme leaderboard with
   memory-aware `ATCost` and certifies that `ElGamal + Tight RSR (0-mem)` strictly dominates
   `ElGamal + Tight RSR (cached)` while `{Hybrid (2q), Tight RSR (0-mem)}` form the 2-point frontier.
+* *Composable CC/SSProve DH Key Exchange + OTP → Secure Channel*: runs `dhSecChannelProtocol`,
+  `dhSecChannelSimulator`, and `dhSecChannel_ddh_red` over `AddCyclicGroup 6`, confirming exact
+  Alice→Bob message availability (`1/1`) in both worlds and exact rational tightness
+  `advChan = 6/7 = advDDH`.

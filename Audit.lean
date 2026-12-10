@@ -37,6 +37,16 @@ private def syntacticOracleReductionNames : List Name :=
   , ``ConstructiveCrypto.OracleReduction.liftStateRight
   , ``ConstructiveCrypto.OracleReduction.liftReductionThrough
   , ``ConstructiveCrypto.OracleReduction.compose
+  , ``ConstructiveCrypto.OracleReduction.frameRight
+  , ``ConstructiveCrypto.OracleReduction.frameLeft
+  , ``ConstructiveCrypto.OracleReduction.liftAdvLeft
+  , ``ConstructiveCrypto.OracleReduction.liftAdvRight
+  , ``ConstructiveCrypto.OracleReduction.liftRedLeft
+  , ``ConstructiveCrypto.OracleReduction.liftRedRight
+  , ``ConstructiveCrypto.OracleReduction.parLeft
+  , ``ConstructiveCrypto.OracleReduction.parRight
+  , ``ConstructiveCrypto.OracleReduction.liftStateLeft
+  , ``ConstructiveCrypto.OracleReduction.par
   ]
 
 private def isConstructiveTarget (n : Name) : Bool :=
@@ -66,7 +76,20 @@ private def isConstructiveTarget (n : Name) : Bool :=
   n == ``ConstructiveCrypto.Examples.ddhTightRerandRed ||
   n == ``ConstructiveCrypto.Examples.prfPadRed ||
   n == ``ConstructiveCrypto.Examples.ddhToHashedElGamalROMRed ||
-  n == ``ConstructiveCrypto.Examples.multiUserHybridStepRed
+  n == ``ConstructiveCrypto.Examples.multiUserHybridStepRed ||
+  n == ``ConstructiveCrypto.liftEmptyToAdversary ||
+  n == ``ConstructiveCrypto.liftEmptyToReduction ||
+  n == ``ConstructiveCrypto.ComputableOracleImpl.par ||
+  n == ``ConstructiveCrypto.Examples.authChannelComputable ||
+  n == ``ConstructiveCrypto.Examples.dhKEProtocol ||
+  n == ``ConstructiveCrypto.Examples.dhKESimulator ||
+  n == ``ConstructiveCrypto.Examples.ddhToKERed ||
+  n == ``ConstructiveCrypto.Examples.otpProtocol ||
+  n == ``ConstructiveCrypto.Examples.otpProtocolExt ||
+  n == ``ConstructiveCrypto.Examples.otpSimulator ||
+  n == ``ConstructiveCrypto.Examples.dhKESimulatorLifted ||
+  n == ``ConstructiveCrypto.Examples.dhSecChannelProtocol ||
+  n == ``ConstructiveCrypto.Examples.dhSecChannelSimulator
 
 #eval show CoreM Unit from do
   let env ← getEnv
