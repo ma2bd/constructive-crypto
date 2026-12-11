@@ -514,7 +514,7 @@ private theorem multiUser_step_left_obsEq {OpI I : Type} {Op : OracleSpec OpI} {
       rw [evalAdversaryState_liftEmpty, evalAdversaryState_compFinProd]
       congr 1; congr 1; funext j
       by_cases hji : j = i
-      · simp [hji, OracleReduction.evalAdversaryState]
+      · simp [hji]
       · simp only [hji, ↓reduceIte]
         by_cases hlt : j.val < i.val
         · simp only [hlt, ↓reduceIte, evalAdversaryState_bind_pure]
@@ -686,7 +686,7 @@ private theorem multiUser_step_right_obsEq {OpI I : Type} {Op : OracleSpec OpI} 
       rw [evalAdversaryState_liftEmpty, evalAdversaryState_compFinProd]
       congr 1; congr 1; funext j
       by_cases hji : j = i
-      · simp [hji, OracleReduction.evalAdversaryState]
+      · simp [hji]
       · simp only [hji, ↓reduceIte]
         by_cases hlt : j.val < i.val
         · simp only [hlt, ↓reduceIte, evalAdversaryState_bind_pure]

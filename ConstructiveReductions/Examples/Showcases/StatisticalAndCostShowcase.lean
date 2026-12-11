@@ -1,4 +1,5 @@
 import ConstructiveReductions.Cost.ResourceAlgebra
+import ConstructiveReductions.Examples.Defs.PRF
 import ConstructiveReductions.Examples.Proofs.DDHImpliesElGamalOTUCPub
 import ConstructiveReductions.Examples.Proofs.LengthTriplingPRGSecure
 
@@ -56,42 +57,23 @@ theorem zeroAvoidance_obsClose (n q : Nat) :
         exact Rat.mul_nonneg (by grind) (rat_inv_nonneg (rat_natCast_nonneg (2 ^ n)))
       step_good := fun _ _ _ _ f _ hf1 hf0 => by
         dsimp only [uniformBitVecOracle, nonZeroBitVecOracle, OracleImpl.stateless] at f hf1 hf0 ⊢
-        simp only [Dist.uniformBitVec, Dist.expect_map, Dist.expect_uniformFin]
-        have hkr := sumRat_kronecker (List.finRange (2 ^ n)) (List.nodup_finRange (2 ^ n))
-          ⟨0, Nat.two_pow_pos n⟩ (List.mem_finRange _)
-          (fun i : Fin (2 ^ n) =>
-            f ((BitVec.ofFin i, ()), ((if BitVec.ofFin i = 0 then BitVec.ofNat n 1 else BitVec.ofFin i), ())))
-          (fun i hne => by
-            have hnz : BitVec.ofFin i ≠ 0 := fun h0 => hne (by
-              apply Fin.ext
-              have := congrArg BitVec.toNat h0
-              simpa using this)
-            exact hf0 _ (by simp only [hnz, ↓reduceIte]) rfl)
-        rw [hkr]
-        have hle1 : f ((BitVec.ofFin (⟨0, Nat.two_pow_pos n⟩ : Fin (2 ^ n)), ()),
-            ((if BitVec.ofFin (⟨0, Nat.two_pow_pos n⟩ : Fin (2 ^ n)) = 0 then BitVec.ofNat n 1
-              else BitVec.ofFin ⟨0, Nat.two_pow_pos n⟩), ())) ≤ 1 := hf1 _
-        rw [Rat.div_def, Rat.div_def]
-        have hinv : 0 ≤ (((2 ^ n : Nat) : Rat))⁻¹ := rat_inv_nonneg (rat_natCast_nonneg (2 ^ n))
-        have hdiff : 0 ≤ (1 - f ((BitVec.ofFin (⟨0, Nat.two_pow_pos n⟩ : Fin (2 ^ n)), ()),
-            ((if BitVec.ofFin (⟨0, Nat.two_pow_pos n⟩ : Fin (2 ^ n)) = 0 then BitVec.ofNat n 1
-              else BitVec.ofFin ⟨0, Nat.two_pow_pos n⟩), ()))) * (((2 ^ n : Nat) : Rat))⁻¹ :=
-          Rat.mul_nonneg (by grind) hinv
+        simp only [Dist.expect_map]
+        have hle : Dist.expect (Dist.uniformBitVec n)
+            (fun v => f ((v, ()), ((if v = 0 then BitVec.ofNat n 1 else v), ()))) ≤
+            Dist.expect (Dist.uniformBitVec n) (fun v => if v = 0 then (1 : Rat) else 0) :=
+          Dist.expect_mono _ _ _ (fun v => by
+            by_cases h0 : v = 0
+            · simp only [h0, ↓reduceIte]; exact hf1 _
+            · simp only [h0, ↓reduceIte]; rw [hf0 _ rfl rfl]; grind)
+        have hp := Dist.uniformBitVec_eq_prob n (0 : BitVec n)
         grind }
-  intro OpI Op evalOp D hD
-  have h := obsClose_of_statisticalCoupling C q evalOp D hD
-  dsimp only [C] at h
-  rw [Rat.zero_add] at h
-  exact h
+  by_coupling C
 
 /-- Embedding the statistical hop directly into an `IndProof` with explicit `statLoss`. -/
 def zeroAvoidance_proof {OpI : Type} {Op : OracleSpec OpI} (evalOp : OpEval Op) (n q : Nat) :
     IndProof evalOp IndAssumptions.empty WinAssumptions.empty (.ofNat q)
       (uniformBitVecOracle n) (nonZeroBitVecOracle n) :=
-  IndProof.obsClose (.ofNat q) ((q : Rat) * ((1 : Rat) / ((2 ^ n : Nat) : Rat)))
-    (Rat.mul_nonneg (rat_natCast_nonneg q)
-      (by rw [Rat.div_def]; exact Rat.mul_nonneg (by grind) (rat_inv_nonneg (rat_natCast_nonneg (2 ^ n)))))
-    (zeroAvoidance_obsClose n q)
+  IndProof.ofObsClose (zeroAvoidance_obsClose n q)
 
 end StatisticalHop
 
@@ -123,47 +105,8 @@ theorem ddhToElGamalRed_atCostBound (G : Type) [FiniteCyclicGroup G]
   have hstep : ∀ q₂, ReductionCostLe M₁ c_step ((ddhToElGamalRed (Op := Op) G).queries q₂) := by
     intro q₂
     cases q₂ with
-    | inl u =>
-      cases u
-      dsimp only [ddhToElGamalRed]
-      have h1 : ReductionCostLe M₁ (M₁.oracleCost ())
-          ((ReductionComp.query (Op := Op) (O := DDHSpec G) (S := Bool) ()).bind fun t => Comp.pure t.1) := by
-        have hq : ReductionCostLe M₁ (ResourceAlgebra.seq (M₁.oracleCost ()) ResourceAlgebra.zero)
-            (ReductionComp.query (Op := Op) (O := DDHSpec G) (S := Bool) ()) :=
-          ReductionCostLe.call (.oracle ()) _ (fun _ => ReductionCostLe.pure _)
-        rw [ResourceAlgebra.seq_zero_right] at hq
-        rw [← ResourceAlgebra.seq_zero_right (M₁.oracleCost ())]
-        exact ReductionCostLe.bind hq (fun t => ReductionCostLe.pure t.1)
-      refine ReductionCostLe.mono h1 ?_
-      have hle1 := ResourceAlgebra.seq_mono (hzero M₁.writeCost) (ResourceAlgebra.le_refl (M₁.oracleCost ()))
-      rw [ResourceAlgebra.seq_zero_left] at hle1
-      have hle2 := ResourceAlgebra.seq_mono (hzero M₁.readCost) hle1
-      rw [ResourceAlgebra.seq_zero_left] at hle2
-      exact hle2
-    | inr m =>
-      dsimp only [ddhToElGamalRed]
-      refine ReductionCostLe.bind (c₁ := M₁.readCost) (c₂ := ResourceAlgebra.seq M₁.writeCost (M₁.oracleCost ())) ?_ ?_
-      · have hg : ReductionCostLe M₁ (ResourceAlgebra.seq M₁.readCost ResourceAlgebra.zero)
-            (ReductionComp.get (Op := Op) (O := DDHSpec G) (S := Bool)) :=
-          ReductionCostLe.call .getState _ (fun _ => ReductionCostLe.pure _)
-        rw [ResourceAlgebra.seq_zero_right] at hg; exact hg
-      · intro used
-        cases used with
-        | true =>
-          exact ReductionCostLe.mono (ReductionCostLe.pure _) (hzero _)
-        | false =>
-          refine ReductionCostLe.bind (c₁ := M₁.writeCost) (c₂ := M₁.oracleCost ()) ?_ ?_
-          · have hs : ReductionCostLe M₁ (ResourceAlgebra.seq M₁.writeCost ResourceAlgebra.zero)
-                (ReductionComp.set (Op := Op) (O := DDHSpec G) (S := Bool) true) :=
-              ReductionCostLe.call (.setState true) _ (fun _ => ReductionCostLe.pure _)
-            rw [ResourceAlgebra.seq_zero_right] at hs; exact hs
-          · intro _
-            have hq : ReductionCostLe M₁ (ResourceAlgebra.seq (M₁.oracleCost ()) ResourceAlgebra.zero)
-                (ReductionComp.query (Op := Op) (O := DDHSpec G) (S := Bool) ()) :=
-              ReductionCostLe.call (.oracle ()) _ (fun _ => ReductionCostLe.pure _)
-            rw [ResourceAlgebra.seq_zero_right] at hq
-            rw [← ResourceAlgebra.seq_zero_right (M₁.oracleCost ())]
-            exact ReductionCostLe.bind hq (fun _ => ReductionCostLe.pure _)
+    | inl u => cases u; prove_cost_bound [ddhToElGamalRed, c_step]
+    | inr m => prove_cost_bound [ddhToElGamalRed, c_step]
   have hcomp := oracleReduction_costBound M₁ hzero (ddhToElGamalRed (Op := Op) G)
     ResourceAlgebra.zero c_step (AdversaryCostLe.pure _) hstep D c_D hD
   rw [ResourceAlgebra.seq_zero_left] at hcomp
@@ -194,51 +137,64 @@ theorem lengthTriplingPRG_ramCostBound {l : Nat} (G : PRG l l)
       (ReductionFamily.single { red := lengthTripling_red2 l, flip := false })
   have hinit : ∀ idx : Fin rf.weight,
       AdversaryCostLe M₁ (M₁.randCost (.uniformFin (2 ^ l) (Nat.two_pow_pos l))) (rf.select idx).red.initialState := by
-    intro idx
-    rcases idx with ⟨v, hv⟩
+    intro ⟨v, hv⟩
     match v with
-    | 0 =>
-      exact AdversaryCostLe.mono (AdversaryCostLe.pure _) (hzero _)
-    | 1 =>
-      have hs : AdversaryCostLe M₁ (ResourceAlgebra.seq (M₁.randCost (.uniformFin (2 ^ l) (Nat.two_pow_pos l))) ResourceAlgebra.zero)
-          (AdversaryComp.sample (Op := Op) (O := PRGSpec l l) (BitVec l)) :=
-        AdversaryCostLe.call (.rand (.uniformFin (2 ^ l) (Nat.two_pow_pos l))) _ (fun _ => AdversaryCostLe.pure _)
-      rw [ResourceAlgebra.seq_zero_right] at hs
-      exact hs
+    | 0 => prove_cost_bound [rf, ReductionFamily.append, ReductionFamily.single, lengthTripling_red1]
+    | 1 => prove_cost_bound [rf, ReductionFamily.append, ReductionFamily.single, lengthTripling_red2]
   have hstep : ∀ (idx : Fin rf.weight) q₂,
       ReductionCostLe M₁ (ResourceAlgebra.seq M₁.readCost (M₁.oracleCost ())) ((rf.select idx).red.queries q₂) := by
-    intro idx _
-    rcases idx with ⟨v, hv⟩
+    intro ⟨v, hv⟩ _
     match v with
-    | 0 =>
-      refine ReductionCostLe.mono (c₁ := M₁.oracleCost ()) ?_ ?_
-      · have hq : ReductionCostLe M₁ (ResourceAlgebra.seq (M₁.oracleCost ()) ResourceAlgebra.zero)
-            (ReductionComp.query (Op := Op) (O := PRGSpec l l) (S := Unit) ()) :=
-          ReductionCostLe.call (.oracle ()) _ (fun _ => ReductionCostLe.pure _)
-        rw [ResourceAlgebra.seq_zero_right] at hq
-        rw [← ResourceAlgebra.seq_zero_right (M₁.oracleCost ())]
-        exact ReductionCostLe.bind hq (fun _ => ReductionCostLe.pure _)
-      · have hle := ResourceAlgebra.seq_mono (hzero M₁.readCost) (ResourceAlgebra.le_refl (M₁.oracleCost ()))
-        rw [ResourceAlgebra.seq_zero_left] at hle
-        exact hle
-    | 1 =>
-      refine ReductionCostLe.bind (c₁ := M₁.readCost) (c₂ := M₁.oracleCost ()) ?_ ?_
-      · have hg : ReductionCostLe M₁ (ResourceAlgebra.seq M₁.readCost ResourceAlgebra.zero)
-            (ReductionComp.get (Op := Op) (O := PRGSpec l l) (S := BitVec l)) :=
-          ReductionCostLe.call .getState _ (fun _ => ReductionCostLe.pure _)
-        rw [ResourceAlgebra.seq_zero_right] at hg; exact hg
-      · intro _
-        have hq : ReductionCostLe M₁ (ResourceAlgebra.seq (M₁.oracleCost ()) ResourceAlgebra.zero)
-            (ReductionComp.query (Op := Op) (O := PRGSpec l l) (S := BitVec l) ()) :=
-          ReductionCostLe.call (.oracle ()) _ (fun _ => ReductionCostLe.pure _)
-        rw [ResourceAlgebra.seq_zero_right] at hq
-        rw [← ResourceAlgebra.seq_zero_right (M₁.oracleCost ())]
-        exact ReductionCostLe.bind hq (fun _ => ReductionCostLe.pure _)
+    | 0 => prove_cost_bound [rf, ReductionFamily.append, ReductionFamily.single, lengthTripling_red1]
+    | 1 => prove_cost_bound [rf, ReductionFamily.append, ReductionFamily.single, lengthTripling_red2]
   exact reductionFamily_combine_costBound M₁ hzero rf (by simp [rf, ReductionFamily.weight])
     (M₁.randCost (.uniformFin (2 ^ l) (Nat.two_pow_pos l)))
     (ResourceAlgebra.seq M₁.readCost (M₁.oracleCost ()))
     hinit hstep D c_D hD
 
 end CostModelsB6
+
+section TacticErgonomicsTests
+
+/-- Regression test: `rf_norm` simplifies `RFTable.lookup` hits, misses, and empty tables. -/
+theorem rf_norm_regression {X Y : Type} [DecidableEq X] (x₁ x₂ : X) (y₁ y₂ : Y)
+    (hne : x₁ ≠ x₂) :
+    RFTable.lookup [(x₂, y₂), (x₁, y₁)] x₁ = some y₁ ∧
+    RFTable.lookup ([] : RFTable X Y) x₁ = none := by
+  constructor <;> rf_norm [hne]
+
+/-- Regression test: `game_hopping` automatically discharges `parOracle` framed assumption hops
+via `IndProof.frameRight` and `IndProof.frameLeft`. -/
+def game_hopping_frame_regression {OpI I₁ I₂ : Type} {Op : OracleSpec OpI} {evalOp : OpEval Op}
+    {O₁ : OracleSpec I₁} {O₂ : OracleSpec I₂}
+    (oL₀ : OracleImpl O₁) (cL₁ : ComputableOracleImpl Op O₁)
+    (cR₀ : ComputableOracleImpl Op O₂) (oR₁ : OracleImpl O₂) :
+    IndProof evalOp
+      (IndAssumptions.oplus
+        (IndAssumptions.single oL₀ (cL₁.toOracleImpl evalOp))
+        (IndAssumptions.single (cR₀.toOracleImpl evalOp) oR₁))
+      WinAssumptions.empty .top
+      (parOracle oL₀ (cR₀.toOracleImpl evalOp))
+      (parOracle (cL₁.toOracleImpl evalOp) oR₁) := by
+  game_hopping [
+    parOracle oL₀ (cR₀.toOracleImpl evalOp),
+    parOracle (cL₁.toOracleImpl evalOp) (cR₀.toOracleImpl evalOp),
+    parOracle (cL₁.toOracleImpl evalOp) oR₁
+  ]
+
+/-- Regression test: `prove_peak_mem` with a custom state invariant (`with <inv>`). -/
+def peak_mem_inv_regression {OpI : Type} {Op : OracleSpec OpI} :
+    OracleReduction.PeakStateLe
+      ({ stateType := Bool
+         initialState := Comp.pure false
+         queries := fun _ =>
+           ReductionComp.get.bind fun b =>
+           if b then Comp.pure ()
+           else (ReductionComp.set true).bind fun _ => ReductionComp.query () } :
+        OracleReduction Op (singleSpec Unit Unit) (singleSpec Unit Unit))
+      (fun b => if b then 1 else 0) 1 := by
+  prove_peak_mem with (fun _ => True)
+
+end TacticErgonomicsTests
 
 end ConstructiveReductions.Examples

@@ -32,6 +32,22 @@ def RFTable.lookup {In Out : Type} [DecidableEq In] (tbl : RFTable In Out) (x : 
   | [] => none
   | (k, v) :: rest => if x = k then some v else RFTable.lookup rest x
 
+/-- Looking up any key in the empty `RFTable` returns `none`. -/
+@[simp, simp_rf] theorem RFTable.lookup_nil {In Out : Type} [DecidableEq In] (x : In) :
+    RFTable.lookup ([] : RFTable In Out) x = none := rfl
+
+/-- Looking up the freshly inserted key `x` in `(x, v) :: tbl` returns `some v`. -/
+@[simp, simp_rf] theorem RFTable.lookup_cons_self {In Out : Type} [DecidableEq In]
+    (x : In) (v : Out) (tbl : RFTable In Out) :
+    RFTable.lookup ((x, v) :: tbl) x = some v := by
+  simp [RFTable.lookup]
+
+/-- Looking up a key `y ≠ x` in `(x, v) :: tbl` skips the head entry. -/
+@[simp_rf] theorem RFTable.lookup_cons_ne {In Out : Type} [DecidableEq In]
+    {x y : In} (hne : y ≠ x) (v : Out) (tbl : RFTable In Out) :
+    RFTable.lookup ((x, v) :: tbl) y = RFTable.lookup tbl y := by
+  simp [RFTable.lookup, hne]
+
 /-- Ideal Random Function oracle (lazy-cached): on query `x`, returns cached value if `x` was
 previously queried, otherwise samples `y ← Out` uniformly and caches `(x, y)`. -/
 def PRF.randomFunctionOracle (In Out : Type) [DecidableEq In] [ComputableSample Out] :

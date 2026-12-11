@@ -76,14 +76,14 @@ def etmCpaOracleRed {Km Msg Cipher Tag : Type} [ComputableSample Km]
       Comp.pure none
 
 /-- Standalone 0-`Classical.choice` `IND-CPA` attack extracted from the EtM proof (weight 1). -/
-def etm_indCpa_red {Km Msg Cipher Tag : Type} [ComputableSample Km]
+def_reduction etm_indCpa_red {Km Msg Cipher Tag : Type} [ComputableSample Km]
     (M : MAC Km Cipher Tag) :
     WinReduction Op (LoRSpec Msg Cipher) (IndCcaSpec Msg (Cipher × Tag)) Bool Bool :=
   WinReduction.ofOriented { red := etmCpaOracleRed M, flip := false }
 
 /-- Standalone 0-`Classical.choice` `MAC-UF` attack extracted from the EtM proof (weight 2:
 uniformly picks between `etmMacOracleRed E false` and bit-flipped `etmMacOracleRed E true`). -/
-def etm_mac_red {Ke Msg Rand Cipher Tag : Type} [DecidableEq Cipher] [DecidableEq Tag]
+def_reduction etm_mac_red {Ke Msg Rand Cipher Tag : Type} [DecidableEq Cipher] [DecidableEq Tag]
     [ComputableSample Ke] [ComputableSample Rand]
     (E : SymEnc Ke Msg Rand Cipher) :
     WinReduction Op (MACSpec Cipher Tag) (IndCcaSpec Msg (Cipher × Tag)) Bool Bool :=
@@ -91,9 +91,6 @@ def etm_mac_red {Ke Msg Rand Cipher Tag : Type} [DecidableEq Cipher] [DecidableE
     (ReductionFamily.single (Op := Op) { red := etmMacOracleRed E false, flip := false })
     (ReductionFamily.single (Op := Op) { red := etmMacOracleRed E true,  flip := true  })).combine
     (by simp [ReductionFamily.weight])
-
-#audit_constructive etm_indCpa_red
-#audit_constructive etm_mac_red
 
 /-- Helper: in `etmMacOracleRed E b ◇ M.realUFOracle`, the MAC query log is ALWAYS identical to
 the challenge ciphertext list, so `(c, t) ∈ chalLog` implies `(c, t) ∈ macLog`!
@@ -108,27 +105,19 @@ private theorem etm_real_hop {Ke Km Msg Rand Cipher Tag : Type}
   obs_eq_by_abstraction (fun st : (Ke × Km) × List (Cipher × Tag) =>
     ((st.1.1, st.2), (st.1.2, st.2)))
   refine ⟨?_, ?_⟩
-  · simp only [SymEnc.indCcaOracle, OracleReduction.apply, etmMacOracleRed, MAC.realUFOracle,
-      ComputableSample.uniformDist_prod, OracleReduction.evalAdversaryState_bind,
-      evalAdversaryState_sample, evalAdversaryState_pure, Dist.map_bind, Dist.map_map]
+  · dist_norm [SymEnc.indCcaOracle, etmMacOracleRed, MAC.realUFOracle, ComputableSample.uniformDist_prod]
     exact dist_bind_map_comm (ComputableSample.uniformDist Ke) (ComputableSample.uniformDist Km)
       (fun ke km => ((ke, []), (km, [])))
   · intro q ⟨⟨ke, km⟩, log⟩
     cases q with
     | inl p =>
-      simp only [SymEnc.indCcaOracle, encryptThenMac, OracleReduction.apply, etmMacOracleRed,
-        MAC.realUFOracle, evalReduction_bind, evalReduction_get, evalReduction_sample,
-        Dist.map_map, Dist.pure_bind]
-      rfl
+      dist_norm [SymEnc.indCcaOracle, encryptThenMac, etmMacOracleRed, MAC.realUFOracle]
     | inr ct =>
       rcases ct with ⟨c, t⟩
-      simp only [SymEnc.indCcaOracle, encryptThenMac, OracleReduction.apply, etmMacOracleRed,
-        MAC.realUFOracle, evalReduction_bind, evalReduction_get, Dist.pure_bind]
+      dist_norm [SymEnc.indCcaOracle, encryptThenMac, etmMacOracleRed, MAC.realUFOracle]
       by_cases hmem : (c, t) ∈ log
-      · simp only [hmem, ↓reduceIte]; rfl
-      · simp only [hmem, ↓reduceIte]
-        rw [evalReduction_bind, evalReduction_query]
-        simp only [hmem, ↓reduceIte, Dist.map_pure, Dist.pure_bind]
+      · dist_norm [hmem]
+      · dist_norm [hmem]
         cases hok : M.verify km c t <;> rfl
 
 /-- Helper: `etmMacOracleRed E b ◇ M.idealUFOracle ≈ etmCpaOracleRed M ◇ E.indCpaOracle b`! -/
@@ -141,27 +130,17 @@ private theorem etm_ideal_hop {Ke Km Msg Rand Cipher Tag : Type}
   obs_eq_by_abstraction (fun st : (Ke × List (Cipher × Tag)) × (Km × List (Cipher × Tag)) =>
     (st.2.1, st.1.1))
   refine ⟨?_, ?_⟩
-  · simp only [OracleReduction.apply, etmMacOracleRed, etmCpaOracleRed, MAC.idealUFOracle,
-      SymEnc.indCpaOracle, OracleReduction.evalAdversaryState_bind, evalAdversaryState_sample,
-      evalAdversaryState_pure, Dist.map_bind]
+  · dist_norm [etmMacOracleRed, etmCpaOracleRed, MAC.idealUFOracle, SymEnc.indCpaOracle]
     exact dist_bind_map_comm (ComputableSample.uniformDist Km) (ComputableSample.uniformDist Ke)
       (fun km ke => (km, ke))
   · intro q ⟨⟨ke, log₁⟩, ⟨km, log₂⟩⟩
     cases q with
     | inl p =>
-      simp only [OracleReduction.apply, etmMacOracleRed, etmCpaOracleRed, MAC.idealUFOracle,
-        SymEnc.indCpaOracle, evalReduction_bind, evalReduction_get, evalReduction_sample, evalReduction_query,
-        Dist.map_bind, Dist.map_map, Dist.pure_bind]
-      rfl
+      dist_norm [etmMacOracleRed, etmCpaOracleRed, MAC.idealUFOracle, SymEnc.indCpaOracle]
     | inr ct =>
       rcases ct with ⟨c, t⟩
-      simp only [OracleReduction.apply, etmMacOracleRed, etmCpaOracleRed, MAC.idealUFOracle,
-        SymEnc.indCpaOracle, evalReduction_bind, evalReduction_get, Dist.pure_bind]
-      by_cases hmem : (c, t) ∈ log₁
-      · simp only [hmem, ↓reduceIte]; rfl
-      · simp only [hmem, ↓reduceIte]
-        rw [evalReduction_bind, evalReduction_query]
-        simp only [Dist.map_pure, Dist.pure_bind]; rfl
+      dist_norm [etmMacOracleRed, etmCpaOracleRed, MAC.idealUFOracle, SymEnc.indCpaOracle]
+      by_cases hmem : (c, t) ∈ log₁ <;> dist_norm [hmem]
 
 /-- Game-hopping proof: `IND-CPA(E) + MAC-UF(M) → IND-CCA(encryptThenMac E M)`. -/
 def etm_indCca_proof {Ke Km Msg Rand Cipher Tag : Type}
@@ -180,11 +159,7 @@ def etm_indCca_proof {Ke Km Msg Rand Cipher Tag : Type}
     (etmMacOracleRed (Op := Op) E true).apply evalOp M.idealUFOracle,
     (etmMacOracleRed (Op := Op) E true).apply evalOp M.realUFOracle,
     (encryptThenMac E M).indCcaOracle true
-  ]
-  · exact IndProof.ofObsEq (etm_real_hop E M false)
-  · exact IndProof.ofObsEq (etm_ideal_hop E M false)
-  · exact IndProof.ofObsEq (ObsClose.symm (etm_ideal_hop E M true))
-  · exact IndProof.ofObsEq (ObsClose.symm (etm_real_hop E M true))
+  ] using [etm_real_hop E M false, etm_ideal_hop E M false, etm_ideal_hop E M true, etm_real_hop E M true]
 
 /-- Concrete security bound for Encrypt-then-MAC:
 `adv(D, IND-CCA) ≤ adv(etm_indCpa_red D, IND-CPA) + 2 * adv(etm_mac_red D, MAC-UF)`! -/
@@ -205,43 +180,11 @@ theorem etm_indCca_security {Ke Km Msg Rand Cipher Tag : Type}
     ReductionFamily.append
       (ReductionFamily.single { red := etmMacOracleRed E false, flip := false })
       (ReductionFamily.single { red := etmMacOracleRed E true,  flip := true  })
-  have hrw : (compileInd (etm_indCca_proof (evalOp := evalOp) E M)).indUnsignedSum evalOp D =
-      unsignedAdvantage evalOp ((etm_indCpa_red (Op := Op) M).applyToAdversary D)
-        (E.indCpaOracle false) (E.indCpaOracle true) +
-      (reductionFamilyWeightedAdvantage evalOp rfMac D M.realUFOracle M.idealUFOracle).abs := by
-    dsimp only [IndReductionBundle.indUnsignedSum, etm_indCca_proof, compileInd,
-      IndReductionBundle.append, IndReductionBundle.pureLoss, IndReductionBundle.precompose,
-      IndReductionBundle.flip, etmAssumptions, IndAssumptions.oplus, IndAssumptions.single,
-      IndProof.ofObsEq, IndProof.reductionTop, etm_indCpa_red]
-    simp only [List.map_cons, List.map_nil, List.cons_append, List.nil_append,
-      sumRat_cons, sumRat_nil, ↓reduceDIte, reduceCtorEq,
-      reductionFamilyWeightedAdvantage_append, reductionFamilyWeightedAdvantage_empty, reductionFamilyWeightedAdvantage_precompose,
-      reductionFamilyWeightedAdvantage_flip, reductionFamilyWeightedAdvantage_single, OrientedReduction.identity,
-      signedAdvantage_oriented_false, signedAdvantage_oriented_true, signedAdvantage_identity_applyToAdversary,
-      winReduction_ofOriented_applyToAdversary, rfMac]
-    unfold unsignedAdvantage
-    rw [signedAdvantage_oriented_false]
-    have h1 : ∀ a b : Rat, (0 + (0 + (0 + (a + (0 + (0 + 0)))))).abs = a.abs := fun a _ => by grind
-    have h2 : ∀ x y : Rat, (0 + (x + (0 + (0 + (0 + (-y + 0)))))).abs = (x + -y).abs := fun x y => by grind
-    have h0 : ∀ a b : Rat, a + (b + 0) = a + b := fun a b => by grind
-    rw [h0]
-    congr 1
-    · exact h1 _ 0
-    · exact h2 _ _
-  have hwin : (compileInd (etm_indCca_proof (evalOp := evalOp) E M)).winSum evalOp D = 0 :=
-    IndReductionBundle.winSum_empty _ _ _
-  have hstat : (compileInd (etm_indCca_proof (evalOp := evalOp) E M)).statLoss = 0 := by
-    dsimp only [etm_indCca_proof, compileInd, IndReductionBundle.append,
-      IndReductionBundle.pureLoss, IndReductionBundle.precompose, IndReductionBundle.flip,
-      IndProof.ofObsEq, IndProof.reductionTop]
-    grind
-  rw [hrw, hwin, hstat] at hs
   have habs := reductionFamilyWeightedAdvantage_abs_combine evalOp rfMac (by simp [rfMac, ReductionFamily.weight]) D
     M.realUFOracle M.idealUFOracle
-  rw [habs] at hs
+  soundness_simp [etm_indCca_proof, etmAssumptions, etm_indCpa_red, etm_mac_red, rfMac] at hs habs ⊢
   have hwt : (rfMac.weight : Rat) = 2 := rfl
-  rw [hwt] at hs
-  change unsignedAdvantage evalOp D _ _ ≤ _ + (2 : Rat) * unsignedAdvantage evalOp ((rfMac.combine _).applyToAdversary D) _ _
+  rw [hwt] at habs
   grind
 
 end EncryptThenMac

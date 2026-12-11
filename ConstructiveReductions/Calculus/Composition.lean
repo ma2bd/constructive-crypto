@@ -1,5 +1,5 @@
 import ConstructiveReductions.Calculus.Soundness
-import ConstructiveReductions.Tactic.GameHopping
+import ConstructiveReductions.Tactic.Automation
 
 /-!
 # Composable Resources, State-Separating Framing & Maurer's Constructive Cryptography (`ConstructiveReductions.Calculus.Composition`)

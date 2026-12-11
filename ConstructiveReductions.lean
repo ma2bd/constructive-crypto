@@ -9,6 +9,7 @@ import ConstructiveReductions.Semantics.Game
 import ConstructiveReductions.Semantics.ObsClose
 import ConstructiveReductions.Semantics.UntilBad
 import ConstructiveReductions.Semantics.HCoeff
+import ConstructiveReductions.Semantics.Counting
 import ConstructiveReductions.Calculus.Assumptions
 import ConstructiveReductions.Calculus.ProofTree
 import ConstructiveReductions.Calculus.Compile
@@ -16,6 +17,9 @@ import ConstructiveReductions.Calculus.Soundness
 import ConstructiveReductions.Calculus.Composition
 import ConstructiveReductions.Cost.ResourceAlgebra
 import ConstructiveReductions.Cost.ConstructivityB4
+import ConstructiveReductions.Tactic.SimpAttrDefs
+import ConstructiveReductions.Tactic.SimpAttrs
+import ConstructiveReductions.Tactic.Automation
 import ConstructiveReductions.Tactic.GameHopping
 import ConstructiveReductions.Examples.Defs
 import ConstructiveReductions.Examples.Proofs

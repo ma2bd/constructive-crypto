@@ -38,11 +38,9 @@ def ddhToElGamalRed (G : Type) [grp : FiniteCyclicGroup G] :
         Comp.pure (some (t.2.1, grp.mul m t.2.2))
 
 /-- Standalone 0-`Classical.choice` DDH distinguisher extracted from the ElGamal OTUC-Pub proof. -/
-def ddh_elGamal_otuc_red (G : Type) [FiniteCyclicGroup G] :
+def_reduction ddh_elGamal_otuc_red (G : Type) [FiniteCyclicGroup G] :
     WinReduction Op (DDHSpec G) (pairSpec Unit G G (Option (G × G))) Bool Bool :=
   WinReduction.ofOriented { red := ddhToElGamalRed G, flip := false }
-
-#audit_constructive ddh_elGamal_otuc_red
 
 /-- Intermediate eager-real ElGamal oracle: pre-samples `(g^a, some (g^b, g^(a*b)))` at setup
 and clears the pair to `none` after answering the first encryption query. -/
@@ -127,40 +125,20 @@ def ddh_elGamal_otuc_proof (G : Type) [grp : FiniteCyclicGroup G] :
     by_abstraction ← (fun st : Bool × (G × G × G) =>
       (st.2.1, if st.1 then none else some (st.2.2.1, st.2.2.2)))
     refine ⟨?_, ?_⟩
-    · simp only [OracleReduction.apply, ddhToElGamalRed, ddhRealOracle, elGamalEagerReal,
-        Dist.map_bind]
-      rfl
+    · dist_norm [ddhToElGamalRed, ddhRealOracle, elGamalEagerReal]
     · intro q ⟨used, ga, gb, gz⟩
       cases q with
-      | inl u =>
-        cases u
-        simp only [OracleReduction.apply, ddhToElGamalRed, ddhRealOracle, elGamalEagerReal,
-          evalReduction_bind, evalReduction_query, Dist.pure_bind, Dist.map_pure]
-        rfl
-      | inr m =>
-        cases used <;>
-          (simp only [OracleReduction.apply, ddhToElGamalRed, ddhRealOracle, elGamalEagerReal,
-            evalReduction_bind, evalReduction_get, evalReduction_set, evalReduction_query,
-            Bool.false_eq_true, ↓reduceIte, Dist.pure_bind, Dist.map_pure]; rfl)
+      | inl u => cases u; dist_norm [ddhToElGamalRed, ddhRealOracle, elGamalEagerReal]
+      | inr m => cases used <;> dist_norm [ddhToElGamalRed, ddhRealOracle, elGamalEagerReal]
   · -- Hop 4: `ddhToElGamalRed ◇ ddhIdealOracle ≈ elGamalEagerIdeal` (exact same projection!)
     by_abstraction (fun st : Bool × (G × G × G) =>
       (st.2.1, if st.1 then none else some (st.2.2.1, st.2.2.2)))
     refine ⟨?_, ?_⟩
-    · simp only [OracleReduction.apply, ddhToElGamalRed, ddhIdealOracle, elGamalEagerIdeal,
-        Dist.map_bind]
-      rfl
+    · dist_norm [ddhToElGamalRed, ddhIdealOracle, elGamalEagerIdeal]
     · intro q ⟨used, ga, gb, gz⟩
       cases q with
-      | inl u =>
-        cases u
-        simp only [OracleReduction.apply, ddhToElGamalRed, ddhIdealOracle, elGamalEagerIdeal,
-          evalReduction_bind, evalReduction_query, Dist.pure_bind, Dist.map_pure]
-        rfl
-      | inr m =>
-        cases used <;>
-          (simp only [OracleReduction.apply, ddhToElGamalRed, ddhIdealOracle, elGamalEagerIdeal,
-            evalReduction_bind, evalReduction_get, evalReduction_set, evalReduction_query,
-            Bool.false_eq_true, ↓reduceIte, Dist.pure_bind, Dist.map_pure]; rfl)
+      | inl u => cases u; dist_norm [ddhToElGamalRed, ddhIdealOracle, elGamalEagerIdeal]
+      | inr m => cases used <;> dist_norm [ddhToElGamalRed, ddhIdealOracle, elGamalEagerIdeal]
   · -- Hop 5: `elGamalEagerIdeal ≈ otucPubIdeal` via randomized abstraction ← + group bijection!
     by_rand_abstraction ← (fun st : G × Bool =>
       if st.2 then Dist.pure (st.1, none)
@@ -168,24 +146,15 @@ def ddh_elGamal_otuc_proof (G : Type) [grp : FiniteCyclicGroup G] :
            (Dist.uniformFin grp.order grp.order_pos).map fun c =>
              (st.1, some (grp.pow grp.gen b.val, grp.pow grp.gen c.val)))
     refine ⟨?_, ?_⟩
-    · simp only [PubEnc.otucPubIdeal, elGamal, elGamalEagerIdeal, FiniteCyclicGroup.uniformDist_scalar,
-        Dist.bind_map, Bool.false_eq_true, ↓reduceIte]
+    · dist_norm [PubEnc.otucPubIdeal, elGamal, elGamalEagerIdeal]
     · intro q ⟨pk, used⟩
       cases q with
-      | inl u =>
-        cases u
-        cases used with
-        | true => rfl
-        | false =>
-          simp only [PubEnc.otucPubIdeal, elGamalEagerIdeal, Bool.false_eq_true, ↓reduceIte,
-            Dist.pure_bind]
-          rfl
+      | inl u => cases u; cases used <;> dist_norm [PubEnc.otucPubIdeal, elGamalEagerIdeal]
       | inr m =>
         cases used with
         | true => rfl
         | false =>
-          simp only [PubEnc.otucPubIdeal, elGamalEagerIdeal, Bool.false_eq_true, ↓reduceIte,
-            Dist.map_bind, ComputableSample.uniformDist_prod]
+          dist_norm [PubEnc.otucPubIdeal, elGamalEagerIdeal, ComputableSample.uniformDist_prod]
           have h1 : (ComputableSample.uniformDist G).bind (fun gb =>
                 (ComputableSample.uniformDist G).map fun gz => (some (gb, gz), (pk, (none : Option (G × G))))) =
               (ComputableSample.uniformDist G).bind (fun gb =>
@@ -207,28 +176,8 @@ theorem ddh_elGamal_otuc_security (G : Type) [FiniteCyclicGroup G]
       (ddhRealOracle G) (ddhIdealOracle G) := by
   have hs := computationalSoundness_ind (ddh_elGamal_otuc_proof (evalOp := evalOp) G) D
     (Comp.QueryLe.top _ D)
-  have hrw : (compileInd (ddh_elGamal_otuc_proof (evalOp := evalOp) G)).indUnsignedSum evalOp D =
-      unsignedAdvantage evalOp ((ddh_elGamal_otuc_red (Op := Op) G).applyToAdversary D)
-        (ddhRealOracle G) (ddhIdealOracle G) := by
-    dsimp only [IndReductionBundle.indUnsignedSum, ddh_elGamal_otuc_proof, compileInd,
-      IndReductionBundle.append, IndReductionBundle.pureLoss, IndReductionBundle.precompose,
-      IndAssumptions.single, IndProof.ofObsEq, IndProof.reductionTop, ddh_elGamal_otuc_red]
-    simp only [List.map_cons, List.map_nil, sumRat_cons, sumRat_nil, ↓reduceDIte,
-      reductionFamilyWeightedAdvantage_append, reductionFamilyWeightedAdvantage_empty, reductionFamilyWeightedAdvantage_precompose,
-      reductionFamilyWeightedAdvantage_single, OrientedReduction.identity, signedAdvantage_oriented_false,
-      signedAdvantage_identity_applyToAdversary, winReduction_ofOriented_applyToAdversary]
-    unfold unsignedAdvantage
-    rw [signedAdvantage_oriented_false]
-    have h0 : ∀ x : Rat, (0 + (0 + (x + (0 + 0)))).abs + 0 = x.abs := fun x => by grind
-    exact h0 _
-  have hwin : (compileInd (ddh_elGamal_otuc_proof (evalOp := evalOp) G)).winSum evalOp D = 0 :=
-    IndReductionBundle.winSum_empty _ _ _
-  have hstat : (compileInd (ddh_elGamal_otuc_proof (evalOp := evalOp) G)).statLoss = 0 := by
-    dsimp only [ddh_elGamal_otuc_proof, compileInd, IndReductionBundle.append,
-      IndReductionBundle.pureLoss, IndReductionBundle.precompose, IndProof.ofObsEq, IndProof.reductionTop]
-    grind
-  rw [hrw, hwin, hstat] at hs
-  grind
+  soundness_simp [ddh_elGamal_otuc_proof, ddh_elGamal_otuc_red] at hs ⊢
+  exact hs
 
 end DdhElGamalOtuc
 

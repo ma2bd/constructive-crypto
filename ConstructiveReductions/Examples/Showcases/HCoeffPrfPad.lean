@@ -49,23 +49,15 @@ def prfPadRed (n : Nat) :
     Comp.pure (r, m ^^^ y)
 
 /-- Standalone **zero-`Classical.choice`** weight-1 PRF distinguisher for `prfPadSymEnc`. -/
-def prfPad_prf_red (n : Nat) :
+def_reduction prfPad_prf_red (n : Nat) :
     WinReduction Op (PRFSpec (BitVec n) (BitVec n))
       (SymEncSpec (BitVec n) (BitVec n × BitVec n)) Bool Bool :=
   WinReduction.ofOriented { red := prfPadRed n, flip := false }
 
-#audit_constructive prfPad_prf_red
-
 /-- `prfPadRed n` is strictly memory-tight with peak state footprint `0` words (`Unit` state)! -/
 def prfPadRed_peakStateLe (n : Nat) :
-    (prfPadRed (Op := Op) n).PeakStateLe (StateFootprint.words (S := Unit)) 0 where
-  Inv _         := True
-  inv_mem _ _   := Nat.le_refl 0
-  init_inv      := AdversaryOutputPred.pure trivial
-  step_safe _ _ _ :=
-    ReductionStateSafe.rand _ _ (fun _ =>
-      ReductionStateSafe.oracle _ _ (fun _ =>
-        ReductionStateSafe.pure _ trivial))
+    (prfPadRed (Op := Op) n).PeakStateLe (StateFootprint.words (S := Unit)) 0 := by
+  prove_peak_mem [prfPadRed, OracleReduction.stateless]
 
 /-- Query bound: `prfPadRed n` makes 1 inner PRF query per outer encryption query. -/
 private theorem prfPadRed_queryBound (n q : Nat) :
@@ -134,101 +126,10 @@ private theorem prfPad_rf_obsEq (n : Nat) :
 
 /-! ### Patarin H-Coefficients Hop: `rfPadOracle n ≈_{q(q-1)/(2·2^n)} idealRandOracle` -/
 
-/-- Decidable check for whether a list contains duplicate elements. -/
-private def hasDup {α : Type} [DecidableEq α] : List α → Bool
-  | []      => false
-  | x :: xs => decide (x ∈ xs) || hasDup xs
-
-/-- Moving an element `r` across a prefix `l` does not change `hasDup`. -/
-private theorem hasDup_cons_append {α : Type} [DecidableEq α] (r : α) (l seen : List α) :
-    hasDup ((r :: l) ++ seen) = hasDup (l ++ r :: seen) := by
-  induction l with
-  | nil => simp [hasDup]
-  | cons a as ih =>
-    simp only [List.cons_append, hasDup]
-    have h1 : decide (r ∈ a :: (as ++ seen)) = (decide (r = a) || decide (r ∈ as ++ seen)) := by
-      by_cases h : r = a <;> simp [h]
-    have h2 : decide (a ∈ as ++ r :: seen) = (decide (a = r) || decide (a ∈ as ++ seen)) := by
-      by_cases h : a = r <;> simp [h, List.mem_append, List.mem_cons]
-    have hsym : decide (r = a) = decide (a = r) := by
-      by_cases h : r = a <;> simp [h, Ne.symm]
-    have hih' : hasDup (as ++ r :: seen) = (decide (r ∈ as ++ seen) || hasDup (as ++ seen)) := by
-      rw [← ih]; rfl
-    rw [hih', h1, h2, hsym]
-    cases decide (a = r) <;> cases decide (r ∈ as ++ seen) <;>
-      cases decide (a ∈ as ++ seen) <;> cases hasDup (as ++ seen) <;> rfl
-
 /-- Bad transcript predicate for `rfPadOracle`: `true` iff two queries drew the same nonce `r`. -/
 private def prfPadBad {n : Nat}
     (τ : Transcript (SymEncSpec (BitVec n) (BitVec n × BitVec n))) : Bool :=
   hasDup (τ.map fun e => e.2.1)
-
-/-- Helper: `Dist.uniformBitVec n` assigns exact probability `1 / 2^n` to any fixed target `x`. -/
-private theorem uniformBitVec_eq_prob (n : Nat) (x : BitVec n) :
-    (Dist.uniformBitVec n).expect (fun y => if y = x then (1 : Rat) else 0) =
-    (1 : Rat) / ((2 ^ n : Nat) : Rat) := by
-  rw [Dist.uniformBitVec, Dist.expect_map, Dist.expect_uniformFin]
-  have hsum : sumRat ((List.finRange (2 ^ n)).map fun i : Fin (2 ^ n) =>
-      if BitVec.ofFin i = x then (1 : Rat) else 0) = 1 := by
-    have hnd : (List.finRange (2 ^ n)).Nodup := List.nodup_finRange (2 ^ n)
-    have hmem : x.toFin ∈ List.finRange (2 ^ n) := List.mem_finRange x.toFin
-    have hgen : ∀ (l : List (Fin (2 ^ n))), l.Nodup → x.toFin ∈ l →
-        sumRat (l.map fun i : Fin (2 ^ n) => if BitVec.ofFin i = x then (1 : Rat) else 0) = 1 := by
-      intro l hndl hml
-      induction l with
-      | nil => cases hml
-      | cons a as ih =>
-        rcases List.nodup_cons.mp hndl with ⟨hanot, hndas⟩
-        simp only [List.map_cons, sumRat_cons]
-        by_cases ha : BitVec.ofFin a = x
-        · have hax : a = x.toFin := by rw [← ha]
-          subst hax
-          have hz : sumRat (as.map fun i : Fin (2 ^ n) => if BitVec.ofFin i = x then (1 : Rat) else 0) = 0 := by
-            have h0 : (as.map fun i : Fin (2 ^ n) => if BitVec.ofFin i = x then (1 : Rat) else 0) =
-                as.map fun _ => 0 := by
-              apply List.map_congr_left
-              intro j hj
-              have hne : BitVec.ofFin j ≠ x := by
-                intro heq
-                have hjEq : j = x.toFin := by
-                  have := congrArg BitVec.toFin heq; simpa using this
-                exact hanot (hjEq ▸ hj)
-              simp [hne]
-            rw [h0, sumRat_map_const]; grind
-          rw [hz]; simp only [ha, ↓reduceIte]; grind
-        · have hmemas : x.toFin ∈ as := by
-            rcases List.mem_cons.mp hml with h | h
-            · subst h; exact absurd (by simp) ha
-            · exact h
-          simp only [ha, ↓reduceIte, ih hndas hmemas]; grind
-    exact hgen (List.finRange (2 ^ n)) hnd hmem
-  rw [hsum]
-
-/-- Helper: `Dist.uniformBitVec n` hits a fixed list `seen` of size `k` with probability `≤ k / 2^n`. -/
-private theorem uniformBitVec_mem_le (n : Nat) (seen : List (BitVec n)) :
-    (Dist.uniformBitVec n).expect (fun r => if r ∈ seen then (1 : Rat) else 0) ≤
-    (seen.length : Rat) / ((2 ^ n : Nat) : Rat) := by
-  induction seen with
-  | nil =>
-    simp only [List.not_mem_nil, ↓reduceIte, Dist.expect_const, List.length_nil]
-    rw [Rat.div_def]; grind
-  | cons a rest ih =>
-    have hpt : ∀ r : BitVec n,
-        (if r ∈ a :: rest then (1 : Rat) else 0) ≤
-        (if r = a then (1 : Rat) else 0) + (if r ∈ rest then (1 : Rat) else 0) := by
-      intro r
-      by_cases h1 : r = a <;> by_cases h2 : r ∈ rest <;> simp [h1, h2] <;> grind
-    have hle := Dist.expect_mono (Dist.uniformBitVec n) _ _ hpt
-    rw [Dist.expect_add, uniformBitVec_eq_prob] at hle
-    have hcast : ((rest.length + 1 : Nat) : Rat) = (1 : Rat) + (rest.length : Rat) := by grind
-    simp only [List.length_cons, hcast]
-    rw [Rat.div_def] at ih hle ⊢
-    grind
-
-private theorem dist_expect_le_const {α : Type} (d : Dist α) (f : α → Rat) (c : Rat)
-    (h : ∀ x, f x ≤ c) : d.expect f ≤ c := by
-  have hm := Dist.expect_mono d f (fun _ => c) h
-  rwa [Dist.expect_const] at hm
 
 /-- Exact interpolation probability equality on good (nonce-distinct) transcripts:
 for every transcript `τ` whose nonces are pairwise distinct and disjoint from `tbl`,
@@ -309,10 +210,8 @@ private theorem rfPad_interpProbFrom_eq (n : Nat)
       have hdisj' : ∀ y : BitVec n, ∀ e ∈ rest, RFTable.lookup ((r', y) :: tbl) e.2.1 = none := by
         intro y e he
         have hne : e.2.1 ≠ r' := fun h => hrNotIn (List.mem_map.mpr ⟨e, he, h⟩)
-        simp only [RFTable.lookup]
-        split
-        · next hEq => exact absurd hEq hne
-        · exact hdisj e (List.mem_cons_of_mem _ he)
+        rw [RFTable.lookup_cons_ne hne]
+        exact hdisj e (List.mem_cons_of_mem _ he)
       have hrew : (fun y : BitVec n =>
             if m ^^^ y = c then interpProbFrom (rfPadOracle n) ((r', y) :: tbl) rest else 0) =
           (fun y : BitVec n =>
@@ -332,46 +231,17 @@ private theorem rfPad_interpProbFrom_eq (n : Nat)
         · have hm : m ^^^ y ≠ c := fun h => hy (hiff.mp h)
           simp only [hm, hy, ↓reduceIte]
       rw [hrew]
-      -- Now both sides equal `(1 / 2^n) * interpProbFrom ideal () rest`!
-      have hconstL : (Dist.uniformBitVec n).expect
-            (fun y => if y = m ^^^ c then
-              interpProbFrom (SymEnc.idealRandOracle (BitVec n) (BitVec n × BitVec n)) () rest else 0) =
-          interpProbFrom (SymEnc.idealRandOracle (BitVec n) (BitVec n × BitVec n)) () rest *
-            (Dist.uniformBitVec n).expect (fun y => if y = m ^^^ c then (1 : Rat) else 0) := by
-        have hf : (fun y : BitVec n => if y = m ^^^ c then
-              interpProbFrom (SymEnc.idealRandOracle (BitVec n) (BitVec n × BitVec n)) () rest else 0) =
-            (fun y => interpProbFrom (SymEnc.idealRandOracle (BitVec n) (BitVec n × BitVec n)) () rest *
-              (if y = m ^^^ c then (1 : Rat) else 0)) := by
-          funext y; split <;> grind
-        rw [hf]
-        rcases (Dist.uniformBitVec n).isFiniteDist with ⟨es, _, _, hexp⟩
-        rw [hexp, hexp]; unfold rawExpect
-        have h : ∀ l : List (BitVec n × Rat),
-            sumRat (l.map fun p => p.2 * (interpProbFrom (SymEnc.idealRandOracle (BitVec n) (BitVec n × BitVec n)) () rest * (if p.1 = m ^^^ c then 1 else 0))) =
-            interpProbFrom (SymEnc.idealRandOracle (BitVec n) (BitVec n × BitVec n)) () rest *
-              sumRat (l.map fun p => p.2 * if p.1 = m ^^^ c then 1 else 0) := by
-          intro l; induction l with | nil => simp | cons a as ih => simp only [List.map_cons, sumRat_cons, ih]; grind
-        exact h es
-      have hconstR : (Dist.uniformBitVec n).expect
-            (fun y => if y = c then
-              interpProbFrom (SymEnc.idealRandOracle (BitVec n) (BitVec n × BitVec n)) () rest else 0) =
-          interpProbFrom (SymEnc.idealRandOracle (BitVec n) (BitVec n × BitVec n)) () rest *
-            (Dist.uniformBitVec n).expect (fun y => if y = c then (1 : Rat) else 0) := by
-        have hf : (fun y : BitVec n => if y = c then
-              interpProbFrom (SymEnc.idealRandOracle (BitVec n) (BitVec n × BitVec n)) () rest else 0) =
-            (fun y => interpProbFrom (SymEnc.idealRandOracle (BitVec n) (BitVec n × BitVec n)) () rest *
-              (if y = c then (1 : Rat) else 0)) := by
-          funext y; split <;> grind
-        rw [hf]
-        rcases (Dist.uniformBitVec n).isFiniteDist with ⟨es, _, _, hexp⟩
-        rw [hexp, hexp]; unfold rawExpect
-        have h : ∀ l : List (BitVec n × Rat),
-            sumRat (l.map fun p => p.2 * (interpProbFrom (SymEnc.idealRandOracle (BitVec n) (BitVec n × BitVec n)) () rest * (if p.1 = c then 1 else 0))) =
-            interpProbFrom (SymEnc.idealRandOracle (BitVec n) (BitVec n × BitVec n)) () rest *
-              sumRat (l.map fun p => p.2 * if p.1 = c then 1 else 0) := by
-          intro l; induction l with | nil => simp | cons a as ih => simp only [List.map_cons, sumRat_cons, ih]; grind
-        exact h es
-      rw [hconstL, hconstR, uniformBitVec_eq_prob, uniformBitVec_eq_prob]
+      -- Now both sides equal `(1 / 2^n) * interpProbFrom ideal () rest` via `Dist.expect_const_mul`!
+      have hconstL : (fun y : BitVec n => if y = m ^^^ c then
+            interpProbFrom (SymEnc.idealRandOracle (BitVec n) (BitVec n × BitVec n)) () rest else 0) =
+          (fun y => interpProbFrom (SymEnc.idealRandOracle (BitVec n) (BitVec n × BitVec n)) () rest *
+            (if y = m ^^^ c then (1 : Rat) else 0)) := by funext y; split <;> grind
+      have hconstR : (fun y : BitVec n => if y = c then
+            interpProbFrom (SymEnc.idealRandOracle (BitVec n) (BitVec n × BitVec n)) () rest else 0) =
+          (fun y => interpProbFrom (SymEnc.idealRandOracle (BitVec n) (BitVec n × BitVec n)) () rest *
+            (if y = c then (1 : Rat) else 0)) := by funext y; split <;> grind
+      rw [hconstL, hconstR]
+      dist_norm
     · simp [heq]
 
 /-- Probability of triggering a nonce collision in `SymEnc.idealRandOracle` over `m` remaining
@@ -400,7 +270,7 @@ private theorem idealRand_nonceCollision_le (n : Nat) :
       | op p => exact ih (evalOp p) (Comp.QueryLe.inv_call_false rfl hD (evalOp p))
       | rand rd =>
         simp only [runTranscriptState, Dist.expect_bind]
-        exact dist_expect_le_const _ _ _ (fun x => ih x (Comp.QueryLe.inv_call_false rfl hD x))
+        exact Dist.expect_le_const _ _ _ (fun x => ih x (Comp.QueryLe.inv_call_false rfl hD x))
   | succ m' ihm =>
     intro seen OpI Op evalOp D hD
     induction D with
@@ -413,7 +283,7 @@ private theorem idealRand_nonceCollision_le (n : Nat) :
       | op p => exact ih (evalOp p) (Comp.QueryLe.inv_call_false rfl hD (evalOp p))
       | rand rd =>
         simp only [runTranscriptState, Dist.expect_bind]
-        exact dist_expect_le_const _ _ _ (fun x => ih x (Comp.QueryLe.inv_call_false rfl hD x))
+        exact Dist.expect_le_const _ _ _ (fun x => ih x (Comp.QueryLe.inv_call_false rfl hD x))
       | oracle q₀ =>
         dsimp only [runTranscriptState]
         have hq : (SymEnc.idealRandOracle (BitVec n) (BitVec n × BitVec n)).queries q₀ () =
@@ -432,7 +302,7 @@ private theorem idealRand_nonceCollision_le (n : Nat) :
             (if r ∈ seen then (1 : Rat) else 0) +
               sumStepErrFrom (fun j => (j : Rat) / ((2 ^ n : Nat) : Rat)) (seen.length + 1) m' := by
           intro r
-          refine dist_expect_le_const _ _ _ (fun y => ?_)
+          refine Dist.expect_le_const _ _ _ (fun y => ?_)
           by_cases hseenDup : hasDup seen = true
           · simp only [hseenDup, Bool.not_true, Bool.and_false, Bool.false_eq_true, ↓reduceIte,
               Dist.expect_const]
@@ -447,7 +317,7 @@ private theorem idealRand_nonceCollision_le (n : Nat) :
               have hle1 : (runTranscriptState evalOp
                     (SymEnc.idealRandOracle (BitVec n) (BitVec n × BitVec n)).queries (k (r, y)) ()).expect
                     (fun p => if hasDup ((r :: p.2.map fun e => e.2.1) ++ seen) && !hasDup seen then (1 : Rat) else 0) ≤ 1 :=
-                dist_expect_le_const _ _ 1 (fun _ => by split <;> grind)
+                Dist.expect_le_const _ _ 1 (fun _ => by split <;> grind)
               have hnn2 := sumStepErrFrom_nonneg (fun j => (j : Rat) / ((2 ^ n : Nat) : Rat))
                 (fun j => rat_div_nonneg (rat_natCast_nonneg j) (rat_natCast_nonneg (2 ^ n)))
                 (seen.length + 1) m'
@@ -472,7 +342,7 @@ private theorem idealRand_nonceCollision_le (n : Nat) :
             sumStepErrFrom (fun j => (j : Rat) / ((2 ^ n : Nat) : Rat)) (seen.length + 1) m')
           hstep
         rw [Dist.expect_add, Dist.expect_const] at hle
-        have hmem := uniformBitVec_mem_le n seen
+        have hmem := Dist.uniformBitVec_mem_le n seen
         have hadd : (Dist.uniformBitVec n).expect (fun r => if r ∈ seen then (1 : Rat) else 0) +
               sumStepErrFrom (fun j => (j : Rat) / ((2 ^ n : Nat) : Rat)) (seen.length + 1) m' ≤
             (seen.length : Rat) / ((2 ^ n : Nat) : Rat) +
@@ -494,17 +364,10 @@ theorem rfPad_hCoeff_obsClose (n q : Nat) :
     prob_bad_le := fun evalOp D hD => by
       have h := idealRand_nonceCollision_le n q [] evalOp D hD
       simp only [List.length_nil, List.append_nil, hasDup, Bool.not_false, Bool.and_true] at h
-      have hlin := sumStepErr_linear ((1 : Rat) / ((2 ^ n : Nat) : Rat)) q
-      have hsumEq : sumStepErrFrom (fun k => (k : Rat) / ((2 ^ n : Nat) : Rat)) 0 q =
-          sumStepErr (fun k => (k : Rat) * ((1 : Rat) / ((2 ^ n : Nat) : Rat))) q := by
-        unfold sumStepErr
-        congr 1; funext k; rw [Rat.div_def, Rat.div_def]; grind
-      rw [hsumEq, hlin] at h
-      have hdiv : ((q * (q - 1) / 2 : Nat) : Rat) * ((1 : Rat) / ((2 ^ n : Nat) : Rat)) =
-          ((q * (q - 1) / 2 : Nat) : Rat) / ((2 ^ n : Nat) : Rat) := by
-        rw [Rat.div_def, Rat.div_def]; grind
-      rw [hdiv] at h
-      exact h
+      change (Dist.probEvent (runTranscript evalOp D (SymEnc.idealRandOracle (BitVec n) (BitVec n × BitVec n)))
+          (fun p => prfPadBad p.2)) ≤
+        sumStepErr (fun k => (k : Rat) / ((2 ^ n : Nat) : Rat)) q at h
+      rwa [sumStepErr_birthday] at h
     good_ratio_le := fun τ _ hgood => by
       have heq : interpProb (rfPadOracle n) τ =
           interpProb (SymEnc.idealRandOracle (BitVec n) (BitVec n × BitVec n)) τ := by
@@ -513,11 +376,7 @@ theorem rfPad_hCoeff_obsClose (n q : Nat) :
         exact rfPad_interpProbFrom_eq n τ [] hgood (fun _ _ => rfl)
       rw [heq]; grind
   }
-  intro OpI Op evalOp D hD
-  have hobs := obsClose_of_hCoeff hspec evalOp D hD
-  dsimp only [hspec] at hobs
-  rw [Rat.add_zero] at hobs
-  exact hobs
+  by_hcoeff hspec
 
 /-- **End-to-End H-Coefficients Proof Tree (`prfPad_indCpaRand_proof`)**:
 `SecurePRF F → IndCpaRand (prfPadSymEnc F)` with weight `1` and tight statistical loss `(q(q-1)/2) / 2^n`. -/
@@ -526,18 +385,14 @@ def prfPad_indCpaRand_proof {Key : Type} {n : Nat} [ComputableSample Key]
     IndProof evalOp
       (IndAssumptions.single F.realOracle (PRF.randomFunctionOracle (BitVec n) (BitVec n)))
       WinAssumptions.empty (.ofNat q)
-      (IndCpaRand (prfPadSymEnc F)).left (IndCpaRand (prfPadSymEnc F)).right :=
-  IndProof.trans ((prfPadRed n).apply evalOp F.realOracle) (.ofNat q)
-    (IndProof.ofObsEq (prfPad_real_obsEq F))
-    (IndProof.trans ((prfPadRed n).apply evalOp (PRF.randomFunctionOracle (BitVec n) (BitVec n))) (.ofNat q)
-      (IndProof.reduction (prfPadRed n) (.ofNat q) (.ofNat q) (prfPadRed_queryBound n q)
-        (IndProof.assumption () (.ofNat q)))
-      (IndProof.trans (rfPadOracle n) (.ofNat q)
-        (IndProof.ofObsEq (prfPad_rf_obsEq n))
-        (IndProof.obsClose (.ofNat q)
-          (((q * (q - 1) / 2 : Nat) : Rat) / ((2 ^ n : Nat) : Rat))
-          (rat_div_nonneg (rat_natCast_nonneg _) (rat_natCast_nonneg _))
-          (rfPad_hCoeff_obsClose n q))))
+      (IndCpaRand (prfPadSymEnc F)).left (IndCpaRand (prfPadSymEnc F)).right := by
+  game_hopping [
+    (IndCpaRand (prfPadSymEnc F)).left,
+    (prfPadRed n).apply evalOp F.realOracle,
+    (prfPadRed n).apply evalOp (PRF.randomFunctionOracle (BitVec n) (BitVec n)),
+    rfPadOracle n,
+    (IndCpaRand (prfPadSymEnc F)).right
+  ] using [prfPad_real_obsEq F, prfPad_rf_obsEq n, rfPad_hCoeff_obsClose n q]
 
 /-- **Master Concrete Security Theorem (`prfPad_indCpaRand_hCoeff_security`)**:
 for every `q`-query adversary `D`:
@@ -551,30 +406,8 @@ theorem prfPad_indCpaRand_hCoeff_security {Key : Type} {n : Nat} [ComputableSamp
       F.realOracle (PRF.randomFunctionOracle (BitVec n) (BitVec n)) +
     ((q * (q - 1) / 2 : Nat) : Rat) / ((2 ^ n : Nat) : Rat) := by
   have hsound := computationalSoundness_ind (prfPad_indCpaRand_proof (evalOp := evalOp) F q) D hD
-  have hwin : (compileInd (prfPad_indCpaRand_proof (evalOp := evalOp) F q)).winSum evalOp D = 0 :=
-    IndReductionBundle.winSum_empty _ _ _
-  have hstat : (compileInd (prfPad_indCpaRand_proof (evalOp := evalOp) F q)).statLoss =
-      ((q * (q - 1) / 2 : Nat) : Rat) / ((2 ^ n : Nat) : Rat) := by
-    dsimp only [prfPad_indCpaRand_proof, compileInd, IndProof.ofObsEq,
-      IndReductionBundle.append, IndReductionBundle.pureLoss, IndReductionBundle.precompose]
-    grind
-  have hred : (compileInd (prfPad_indCpaRand_proof (evalOp := evalOp) F q)).indUnsignedSum evalOp D =
-      unsignedAdvantage evalOp ((prfPad_prf_red (Op := Op) n).applyToAdversary D)
-        F.realOracle (PRF.randomFunctionOracle (BitVec n) (BitVec n)) := by
-    dsimp only [IndReductionBundle.indUnsignedSum, IndAssumptions.single,
-      prfPad_indCpaRand_proof, compileInd, IndProof.ofObsEq,
-      IndReductionBundle.append, IndReductionBundle.pureLoss, IndReductionBundle.precompose]
-    simp only [List.map_cons, List.map_nil, sumRat_cons, sumRat_nil, ↓reduceDIte,
-      reductionFamilyWeightedAdvantage_append, reductionFamilyWeightedAdvantage_empty,
-      reductionFamilyWeightedAdvantage_precompose, reductionFamilyWeightedAdvantage_single,
-      OrientedReduction.identity, signedAdvantage_oriented_false,
-      signedAdvantage_identity_applyToAdversary]
-    have h0 : ∀ x : Rat, x + 0 = x := fun x => by grind
-    have h0l : ∀ x : Rat, 0 + x = x := fun x => by grind
-    rw [h0, h0, h0, h0l]
-    rfl
-  rw [hred, hwin, hstat] at hsound
-  grind
+  soundness_simp [prfPad_indCpaRand_proof, prfPad_prf_red] at hsound
+  exact hsound
 
 end HCoeffPrfPad
 

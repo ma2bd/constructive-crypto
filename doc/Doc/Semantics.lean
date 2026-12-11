@@ -3,6 +3,7 @@ import ConstructiveReductions.Semantics.Game
 import ConstructiveReductions.Semantics.ObsClose
 import ConstructiveReductions.Semantics.UntilBad
 import ConstructiveReductions.Semantics.HCoeff
+import ConstructiveReductions.Semantics.Counting
 
 open Verso.Genre Manual
 open ConstructiveReductions
@@ -128,3 +129,32 @@ interpolation ratio deficit (`epsRatio`), `obsClose_of_hCoeff` yields
 {docstring HCoeffSpec}
 
 {docstring obsClose_of_hCoeff}
+
+# Finite Counting, Uniform Sampling, and Birthday Sums
+
+Defined in [`ConstructiveReductions/Semantics/Counting.lean`](https://github.com/ma2bd/constructive-reductions/blob/main/ConstructiveReductions/Semantics/Counting.lean).
+
+Reusable finite-probability and combinatorial lemmas shared across `StatisticalCoupling`,
+`IndexedStatisticalCoupling`, and `HCoeffSpec` proofs: point-mass probabilities and list-collision
+union bounds for arbitrary `ComputableSample` carriers and `BitVec n`, one-time-pad XOR invariance,
+duplicate detection (`hasDup`), and exact rational birthday-sum identities (`sumRat_birthday`).
+
+{docstring Dist.expect_const_mul}
+
+{docstring Dist.expect_le_const}
+
+{docstring ComputableSample.uniformDist_eq_prob}
+
+{docstring ComputableSample.uniformDist_mem_le}
+
+{docstring Dist.uniformBitVec_eq_prob}
+
+{docstring Dist.uniformBitVec_mem_le}
+
+{docstring Dist.uniformBitVec_xor_left}
+
+{docstring Dist.uniformBitVec_xor_right}
+
+{docstring hasDup}
+
+{docstring sumRat_birthday}

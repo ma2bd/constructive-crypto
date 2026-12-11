@@ -57,13 +57,13 @@ instance instComputableSampleScalar : ComputableSample (Fin grp.order) where
   left_inv _ := rfl
   right_inv _ := rfl
 
-theorem uniformDist_scalar :
+@[simp_dist] theorem uniformDist_scalar :
     ComputableSample.uniformDist (Fin grp.order) = Dist.uniformFin grp.order grp.order_pos :=
   Dist.map_id _
 
-/-- Right multiplication by any fixed group element `m` is a bijection, so it preserves the
+/-- Left multiplication by any fixed group element `m` is a bijection, so it preserves the
 uniform distribution over `G`! (Key lemma for ElGamal's `DDH → OTUC-Pub` proof.) -/
-theorem uniformDist_mul_left (m : G) :
+@[simp_dist] theorem uniformDist_mul_left (m : G) :
     (ComputableSample.uniformDist G).map (fun h => grp.mul m h) =
     ComputableSample.uniformDist G := by
   apply ComputableSample.uniformDist_map_bijective (fun h => grp.mul m h)
@@ -75,8 +75,17 @@ theorem uniformDist_mul_left (m : G) :
     refine ⟨grp.mul (grp.inv m) y, ?_⟩
     rw [← grp.mul_assoc, grp.mul_comm m (grp.inv m), grp.inv_mul, grp.one_mul]
 
+/-- Right multiplication by any fixed group element `m` preserves the uniform distribution over `G`. -/
+@[simp_dist] theorem uniformDist_mul_right (m : G) :
+    (ComputableSample.uniformDist G).map (fun h => grp.mul h m) =
+    ComputableSample.uniformDist G := by
+  have hfn : (fun h : G => grp.mul h m) = (fun h => grp.mul m h) := by
+    funext h; exact grp.mul_comm h m
+  rw [hfn]
+  exact uniformDist_mul_left m
+
 /-- Sampling `c ← Fin order` uniformly and computing `gen^c` yields `uniformDist G`. -/
-theorem uniformFin_map_pow_gen :
+@[simp_dist] theorem uniformFin_map_pow_gen :
     (Dist.uniformFin grp.order grp.order_pos).map (fun c => grp.pow grp.gen c.val) =
     ComputableSample.uniformDist G := rfl
 
